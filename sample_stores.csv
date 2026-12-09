@@ -1,0 +1,6 @@
+external_id,brand_name,brand_name_ja,brand_name_en,category,refund_method,refund_provider,fee_type,fee_note,website,name,city,area,address,opening_hours,open_time,close_time,is_24h,phone,lat,lng,coupon_json
+dq-shinjuku-tonan,唐吉訶德,ドン・キホーテ,Don Quijote,variety,counter,global_blue,fee,退稅金額約 1.55% 手續費,https://www.donki.com/,唐吉訶德 新宿東南口店,東京,新宿,東京都新宿区新宿3-36-16,24小時營業,,,1,,35.6900,139.7027,"{""title"":""滿 ¥10,000 現折 5%"",""discount"":""5% OFF"",""code"":""DQTAXFREE5"",""expires"":""2027-03-31"",""conditions"":""需出示護照""}"
+dq-shibuya,唐吉訶德,,,,,,,,,MEGA唐吉訶德 澀谷本店,東京,澀谷,東京都渋谷区宇田川町28-6,24小時營業,,,1,,35.6610,139.6977,
+bic-yurakucho,Bic Camera,ビックカメラ,BicCamera,electronics,register,j_taxrefund,free,,https://www.biccamera.com/,Bic Camera 有樂町店,東京,銀座,東京都千代田区有楽町1-11-1,10:00-22:00,,,,,35.6750,139.7633,"{""title"":""最高 7% OFF"",""discount"":""7% OFF"",""code"":""BIC7OFF"",""expires"":""2027-06-30""}"
+mk-shinsaibashi,松本清,マツモトキヨシ,Matsumoto Kiyoshi,drugstore,register,jprefund,fee,部分店舖 1.55%,https://www.matsukiyo.co.jp/,松本清 心齋橋店,大阪,心齋橋,大阪府大阪市中央区心斎橋筋2-8-1,09:00-23:00,,,,,34.6720,135.5013,
+daikoku-dotonbori,大國藥妝,ダイコクドラッグ,Daikoku Drug,drugstore,register,pie_vat,free,,,大國藥妝 道頓堀店,大阪,難波,大阪府大阪市中央区道頓堀1-6-10,10:00-24:00,,,,,34.6687,135.5023,"{""title"":""免稅再享 5% OFF"",""discount"":""5% OFF"",""code"":""DAIKOKU5"",""expires"":""2027-12-31""}"

@@ -1,0 +1,22 @@
+{
+  "name": "japan-taxfree-coupon-map",
+  "version": "1.0.0",
+  "description": "日本退稅・優惠券地圖",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 4173"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@protomaps/basemaps": "^5.7.2",
+    "maplibre-gl": "^6.21.0",
+    "pmtiles": "^4.5.0",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "vite": "^8.4.2"
+  },
+  "private": true,
+  "type": "module"
+}

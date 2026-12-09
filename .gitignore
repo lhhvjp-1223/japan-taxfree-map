@@ -1,0 +1,8 @@
+node_modules
+dist
+.env
+.env.local
+.env.*.local
+*.pmtiles
+__pycache__/
+.DS_Store

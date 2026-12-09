@@ -1,0 +1,2 @@
+# Google AdSense ads.txt（上線前請將 pub-XXXXXXXXXXXXXXXX 換成你的發布商 ID）
+# google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0

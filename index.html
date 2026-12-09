@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>日本退稅・優惠券地圖｜免稅店、藥妝、電器、百貨優惠一次查</title>
+  <meta name="description" content="日本免稅（退稅）店家與折價優惠券地圖：依城市、商圈、退稅平台、關門時間、分類篩選，一鍵開啟 Google Maps 導航。" />
+  <meta name="theme-color" content="#e11d48" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="日本退稅・優惠券地圖" />
+  <meta property="og:description" content="免稅店家＋折價券地圖，旅日購物省更多。" />
+  <meta property="og:image" content="/og-image.svg" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://protomaps.github.io" crossorigin />
+</head>
+<body>
+  <div id="app">
+    <!-- ===================== 左側 Filter 面板 ===================== -->
+    <aside id="sidebar" aria-label="篩選條件">
+      <header class="brand">
+        <div class="logo">🇯🇵</div>
+        <div>
+          <h1>日本退稅・優惠券地圖</h1>
+          <p class="sub">Tax-Free &amp; Coupon Map</p>
+        </div>
+        <button class="icon-btn only-mobile" id="closeSidebar" aria-label="關閉篩選">✕</button>
+      </header>
+
+      <div class="panel-scroll">
+        <section class="field">
+          <label for="keyword">關鍵字搜尋 <small>（可多個，用空白分隔）</small></label>
+          <div class="search-wrap">
+            <input id="keyword" type="search" placeholder="例：新宿 藥妝 松本清" autocomplete="off" />
+            <button class="icon-btn" id="clearKeyword" aria-label="清除">✕</button>
+          </div>
+        </section>
+
+        <section class="field two-col">
+          <div>
+            <label for="citySelect">城市</label>
+            <select id="citySelect"><option value="">全部城市</option></select>
+          </div>
+          <div>
+            <label for="areaSelect">商圈</label>
+            <select id="areaSelect" disabled><option value="">全部商圈</option></select>
+          </div>
+        </section>
+
+        <section class="field">
+          <label>退稅平台／服務商 <small>（可複選）</small></label>
+          <div class="chips" id="providerChips"></div>
+        </section>
+
+        <section class="field">
+          <label for="hoursSelect">關門時間 <small id="jstClock"></small></label>
+          <select id="hoursSelect">
+            <option value="all">不限</option>
+            <option value="24h">24 小時營業</option>
+          </select>
+        </section>
+
+        <section class="field">
+          <label>分類 <small>（可複選）</small></label>
+          <div class="chips" id="categoryChips"></div>
+        </section>
+
+        <section class="field toggles">
+          <label class="switch">
+            <input type="checkbox" id="couponOnly" />
+            <span class="slider"></span>
+            <span>🎟️ 僅顯示有優惠券的店家</span>
+          </label>
+          <label class="switch">
+            <input type="checkbox" id="autoGmaps" />
+            <span class="slider"></span>
+            <span>📍 點擊店家自動開啟 Google Maps</span>
+          </label>
+        </section>
+
+        <div class="row-actions">
+          <button class="btn ghost" id="resetFilters">重設篩選</button>
+          <button class="btn ghost" id="reportNew">＋ 回報新店家</button>
+        </div>
+
+        <section class="results">
+          <div class="results-head">
+            <h2>視野內店家</h2>
+            <span id="resultCount" class="muted">—</span>
+          </div>
+          <ul id="storeList" class="store-list"></ul>
+        </section>
+
+        <div class="ad-slot" data-ad="sidebar"></div>
+
+        <footer class="foot">
+          <p>資料僅供參考，實際退稅規定、手續費與優惠以店家及日本國稅廳公告為準。</p>
+          <p>
+            <a href="#" id="openAbout">關於本站</a> ·
+            <span id="dataMode"></span>
+          </p>
+        </footer>
+      </div>
+    </aside>
+
+    <!-- ===================== 地圖 ===================== -->
+    <main id="mapWrap">
+      <div id="map" role="application" aria-label="日本退稅店家地圖"></div>
+
+      <button class="fab only-mobile" id="openSidebar">☰ 篩選</button>
+
+      <div id="statusPill" class="status-pill">
+        <span class="spinner" hidden></span>
+        <span id="statusText">載入地圖中…</span>
+      </div>
+
+      <div class="legend" id="legend">
+        <button class="legend-toggle" id="legendToggle" aria-expanded="true">圖例</button>
+        <div class="legend-body" id="legendBody"></div>
+      </div>
+
+      <div class="ad-slot banner only-mobile" data-ad="banner"></div>
+    </main>
+
+    <!-- ===================== 商店詳情抽屜 ===================== -->
+    <aside id="drawer" aria-hidden="true" aria-label="店家詳情">
+      <div class="drawer-handle"></div>
+      <button class="icon-btn drawer-close" id="closeDrawer" aria-label="關閉">✕</button>
+      <div id="drawerBody"></div>
+    </aside>
+  </div>
+
+  <!-- ===================== Modal ===================== -->
+  <div class="modal" id="modal" aria-hidden="true" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <button class="icon-btn modal-close" data-close aria-label="關閉">✕</button>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <template id="tpl-about">
+    <h2>關於本站</h2>
+    <p>「日本退稅・優惠券地圖」整理日本各地免稅（退稅）店家與外國旅客專屬折價券，協助旅客規劃購物路線。</p>
+    <ul class="bullets">
+      <li>地圖：MapLibre GL JS + Protomaps（© OpenStreetMap contributors）</li>
+      <li>資料：Supabase PostGIS，依視野即時查詢</li>
+      <li>發現資料錯誤？點店家詳情中的「回報錯誤」即可協助更新。</li>
+    </ul>
+    <p class="muted small">本站部分連結為聯盟行銷連結，透過連結消費本站可能獲得分潤，不影響您的價格。</p>
+  </template>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
