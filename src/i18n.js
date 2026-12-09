@@ -333,3 +333,87 @@ export function brandDisplayName(b) {
   if (currentLang === 'en') return b.name_en || b.brand_name_en || b.name || b.brand_name || '';
   return b.name || b.brand_name || '';
 }
+
+const PLACES = {
+  東京: { ja: '東京', en: 'Tokyo' },
+  大阪: { ja: '大阪', en: 'Osaka' },
+  京都: { ja: '京都', en: 'Kyoto' },
+  橫濱: { ja: '横浜', en: 'Yokohama' },
+  名古屋: { ja: '名古屋', en: 'Nagoya' },
+  福岡: { ja: '福岡', en: 'Fukuoka' },
+  札幌: { ja: '札幌', en: 'Sapporo' },
+  神戶: { ja: '神戸', en: 'Kobe' },
+  沖繩: { ja: '沖縄', en: 'Okinawa' },
+  仙台: { ja: '仙台', en: 'Sendai' },
+  廣島: { ja: '広島', en: 'Hiroshima' },
+  金澤: { ja: '金沢', en: 'Kanazawa' },
+  鹿兒島: { ja: '鹿児島', en: 'Kagoshima' },
+  新宿: { ja: '新宿', en: 'Shinjuku' },
+  澀谷: { ja: '渋谷', en: 'Shibuya' },
+  銀座: { ja: '銀座', en: 'Ginza' },
+  池袋: { ja: '池袋', en: 'Ikebukuro' },
+  秋葉原: { ja: '秋葉原', en: 'Akihabara' },
+  上野: { ja: '上野', en: 'Ueno' },
+  淺草: { ja: '浅草', en: 'Asakusa' },
+  '原宿・表參道': { ja: '原宿・表参道', en: 'Harajuku / Omotesando' },
+  東京車站: { ja: '東京駅', en: 'Tokyo Station' },
+  台場: { ja: 'お台場', en: 'Odaiba' },
+  心齋橋: { ja: '心斎橋', en: 'Shinsaibashi' },
+  難波: { ja: '難波', en: 'Namba' },
+  梅田: { ja: '梅田', en: 'Umeda' },
+  天王寺: { ja: '天王寺', en: 'Tennoji' },
+  日本橋: { ja: '日本橋', en: 'Nipponbashi' },
+  '河原町・四條': { ja: '河原町・四条', en: 'Kawaramachi / Shijo' },
+  京都車站: { ja: '京都駅', en: 'Kyoto Station' },
+  祇園: { ja: '祇園', en: 'Gion' },
+  橫濱車站: { ja: '横浜駅', en: 'Yokohama Station' },
+  港未來: { ja: 'みなとみらい', en: 'Minato Mirai' },
+  名古屋車站: { ja: '名古屋駅', en: 'Nagoya Station' },
+  榮: { ja: '栄', en: 'Sakae' },
+  天神: { ja: '天神', en: 'Tenjin' },
+  博多: { ja: '博多', en: 'Hakata' },
+  中洲: { ja: '中洲', en: 'Nakasu' },
+  札幌車站: { ja: '札幌駅', en: 'Sapporo Station' },
+  大通: { ja: '大通', en: 'Odori' },
+  薄野: { ja: 'すすきの', en: 'Susukino' },
+  三宮: { ja: '三ノ宮', en: 'Sannomiya' },
+  國際通: { ja: '国際通り', en: 'Kokusai Street' },
+  美國村: { ja: 'アメリカ村', en: 'American Village' },
+  仙台車站: { ja: '仙台駅', en: 'Sendai Station' },
+  '紙屋町・八丁堀': { ja: '紙屋町・八丁堀', en: 'Kamiyacho / Hatchobori' },
+  香林坊: { ja: '香林坊', en: 'Korinbo' },
+  天文館: { ja: '天文館', en: 'Tenmonkan' },
+};
+
+export function placeDisplayName(name) {
+  if (!name) return '';
+  if (currentLang === 'zh-Hant') return name;
+  return PLACES[name]?.[currentLang] || name;
+}
+
+export function storeDisplayName(s) {
+  const brand = brandDisplayName(s);
+  const area = placeDisplayName(s.area || s.city || '');
+  if (currentLang === 'ja') {
+    let n = s.name || brand;
+    if (s.brand_name && s.brand_name_ja && n.startsWith(s.brand_name)) {
+      n = s.brand_name_ja + n.slice(s.brand_name.length);
+    }
+    if (s.area && PLACES[s.area]?.ja) {
+      n = n.replace(`（${s.area}）`, `（${PLACES[s.area].ja}）`);
+    }
+    return n;
+  }
+  if (currentLang === 'en') {
+    return area ? `${brand} (${area})` : brand;
+  }
+  // zh-Hant
+  let n = s.name || brand;
+  if (s.brand_name_ja && s.brand_name && n === s.brand_name_ja) {
+    return area ? `${s.brand_name}（${area}）` : s.brand_name;
+  }
+  if (s.brand_name_ja && s.brand_name && n.startsWith(s.brand_name_ja)) {
+    return s.brand_name + n.slice(s.brand_name_ja.length);
+  }
+  return n;
+}

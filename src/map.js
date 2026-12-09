@@ -8,7 +8,7 @@ import { Protocol } from 'pmtiles';
 import { layers, namedFlavor } from '@protomaps/basemaps';
 import { CONFIG, HAS_PMTILES, CATEGORIES, DEFAULT_VIEW } from './config.js';
 import { toast } from './utils.js';
-import { t } from './i18n.js';
+import { t, storeDisplayName } from './i18n.js';
 
 maplibregl.setWorkerUrl(maplibreWorkerUrl);
 
@@ -192,7 +192,7 @@ export function storesToGeoJSON(stores) {
     features: stores.map((s) => ({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [s.lng, s.lat] },
-      properties: { id: s.id, name: s.name, category: s.category || 'other', has_coupon: !!s.has_coupon },
+      properties: { id: s.id, name: storeDisplayName(s), category: s.category || 'other', has_coupon: !!s.has_coupon },
     })),
   };
 }

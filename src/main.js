@@ -7,7 +7,7 @@ import { createMap, addStoreLayers, setSelected, storesToGeoJSON, cellsToGeoJSON
 import { searchStores, gridClusters, getFilterOptions, getBrandOptions, getStore } from './api.js';
 import { openDrawer, onDrawerClose, refreshDrawerIfOpen, openTemplate, openReport } from './drawer.js';
 import { renderAllAds, notifyAdMobStoreView } from './ads.js';
-import { LANGS, getLang, setLang, t, brandDisplayName } from './i18n.js';
+import { LANGS, getLang, setLang, t, brandDisplayName, storeDisplayName, placeDisplayName } from './i18n.js';
 import {
   debounce, parseKeywords, escapeHtml as h, bboxContains, padBbox, jstNow, isOpenAt, googleMapsUrl, toast,
 } from './utils.js';
@@ -219,7 +219,7 @@ function renderList() {
     const top = Object.entries(byCity).sort((a, b) => b[1] - a[1]).slice(0, 12);
     countEl.textContent = state.aggTotal ? t('approxUnit', { n: state.aggTotal.toLocaleString() }) : t('storesUnit', { n: 0 });
     ul.innerHTML = `<li class="hint">${h(t('aggListHint', { z: CONFIG.aggregateBelowZoom }))}</li>`
-      + top.map(([city, n]) => `<li class="city-row" data-city="${h(city)}"><span>📍 ${h(city)}</span><span class="muted">${h(t('storesUnit', { n: n.toLocaleString() }))}</span></li>`).join('');
+      + top.map(([city, n]) => `<li class="city-row" data-city="${h(city)}"><span>📍 ${h(placeDisplayName(city))}</span><span class="muted">${h(t('storesUnit', { n: n.toLocaleString() }))}</span></li>`).join('');
     return;
   }
 
@@ -243,8 +243,8 @@ function renderList() {
     return `<li class="store-row${st.id === state.selectedId ? ' active' : ''}" data-id="${st.id}">
       <i class="dot" style="background:${cat.color}"></i>
       <div class="sr-main">
-        <div class="sr-name">${h(st.name)}</div>
-        <div class="sr-meta">${h(t(`cat_${cat.id}`))} · ${h(st.area || st.city || '')}${open === true ? ` · <span class="ok-t">${h(t('openNow'))}</span>` : open === false ? ` · <span class="bad-t">${h(t('closedNow'))}</span>` : ''}</div>
+        <div class="sr-name">${h(storeDisplayName(st))}</div>
+        <div class="sr-meta">${h(t(`cat_${cat.id}`))} · ${h(placeDisplayName(st.area || st.city || ''))}${open === true ? ` · <span class="ok-t">${h(t('openNow'))}</span>` : open === false ? ` · <span class="bad-t">${h(t('closedNow'))}</span>` : ''}</div>
       </div>
       ${st.has_coupon ? `<span class="pill gold sm">${h(st.coupon?.discount || 'Coupon')}</span>` : ''}
     </li>`;
@@ -281,7 +281,7 @@ function updateResetVisibility() {
 function fillCities() {
   const sel = $('citySelect');
   sel.innerHTML = `<option value="">${h(t('allCities'))}</option>`
-    + state.cities.map((c) => `<option value="${h(c.name)}">${h(c.name)}${c.count ? ` (${c.count})` : ''}</option>`).join('');
+    + state.cities.map((c) => `<option value="${h(c.name)}">${h(placeDisplayName(c.name))}${c.count ? ` (${c.count})` : ''}</option>`).join('');
   sel.value = state.filters.city;
   fillAreas();
 }
@@ -291,7 +291,7 @@ function fillAreas() {
   const city = state.cities.find((c) => c.name === state.filters.city);
   sel.disabled = !city;
   sel.innerHTML = `<option value="">${h(t('allAreas'))}</option>`
-    + (city?.areas || []).map((a) => `<option value="${h(a.name)}">${h(a.name)}${a.count ? ` (${a.count})` : ''}</option>`).join('');
+    + (city?.areas || []).map((a) => `<option value="${h(a.name)}">${h(placeDisplayName(a.name))}${a.count ? ` (${a.count})` : ''}</option>`).join('');
   sel.value = state.filters.area;
 }
 
@@ -425,6 +425,10 @@ function applyI18n() {
   fillCities();
   fillBrands();
   renderList();
+  if (state.mode === 'stores' && state.storesById.size) {
+    state.geo = { stores: storesToGeoJSON([...state.storesById.values()]), agg: EMPTY };
+    applyGeo();
+  }
   setStatus(state.lastStatus.key, state.lastStatus.vars, state.lastStatus.loading);
   refreshDrawerIfOpen();
 }

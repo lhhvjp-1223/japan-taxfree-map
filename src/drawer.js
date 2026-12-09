@@ -6,7 +6,7 @@ import { CONFIG, CATEGORY_MAP } from './config.js';
 import {
   escapeHtml as h, isOpenAt, jstNow, googleMapsUrl, googleMapsDirectionsUrl, copyText, toast,
 } from './utils.js';
-import { t, brandDisplayName } from './i18n.js';
+import { t, brandDisplayName, storeDisplayName, placeDisplayName } from './i18n.js';
 import { renderAd } from './ads.js';
 
 // ---------------------------------------------------------------------------
@@ -152,7 +152,7 @@ export function openDrawer(store) {
     <div class="d-head" style="--cat:${cat.color}">
       <span class="cat-tag"><i style="background:${cat.color}"></i>${h(catLabel)}</span>
       ${store.has_coupon ? `<span class="pill gold">${h(t('hasCouponBadge'))}</span>` : ''}
-      <h2>${h(store.name)}</h2>
+      <h2>${h(storeDisplayName(store))}</h2>
       <p class="muted">${h(bName)}${store.brand_name_ja && store.brand_name_ja !== bName ? `｜${h(store.brand_name_ja)}` : ''}</p>
     </div>
 
@@ -176,7 +176,7 @@ export function openDrawer(store) {
     <dl class="d-grid">
       <dt>${h(t('openingHours'))}</dt><dd>${h(store.opening_hours || '—')} ${hoursBadge(store)}</dd>
       <dt>${h(t('address'))}</dt><dd>${h(store.address || '—')} <button class="mini" data-act="copy-addr">${h(t('copy'))}</button></dd>
-      <dt>${h(t('region'))}</dt><dd>${h(store.city || '')}${store.area ? ` · ${h(store.area)}` : ''}</dd>
+      <dt>${h(t('region'))}</dt><dd>${h(placeDisplayName(store.city || ''))}${store.area ? ` · ${h(placeDisplayName(store.area))}` : ''}</dd>
       ${store.phone ? `<dt>${h(t('phone'))}</dt><dd><a href="tel:${h(store.phone)}">${h(store.phone)}</a></dd>` : ''}
       ${store.website ? `<dt>${h(t('website'))}</dt><dd><a href="${h(store.website)}" target="_blank" rel="noopener">${h(store.website.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</a></dd>` : ''}
     </dl>
