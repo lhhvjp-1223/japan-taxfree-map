@@ -1,10 +1,10 @@
 // =============================================================================
 //  廣告版位：
 //  1) Web 瀏覽器：Google AdSense（設定 VITE_ADSENSE_CLIENT + VITE_ADSENSE_SLOT_*）
-//     未設定 AdSense 時顯示聯盟行銷贊助卡片（src/config.js 的 AFFILIATES）
+//     未設定 AdSense 時不顯示任何贊助卡片
 //  2) 原生 App WebView（Capacitor / Flutter / RN）：AdMob Bridge（window.AdMobBridge）
 // =============================================================================
-import { CONFIG, AFFILIATES } from './config.js';
+import { CONFIG } from './config.js';
 import { escapeHtml } from './utils.js';
 
 let adsenseLoaded = false;
@@ -20,22 +20,6 @@ function loadAdsense() {
   document.head.appendChild(s);
 }
 
-let rot = Math.floor(Math.random() * AFFILIATES.length);
-
-function affiliateCard(dismissible = false) {
-  const a = AFFILIATES[rot++ % AFFILIATES.length];
-  return `
-    <div class="aff-wrap">
-      <a class="aff-card" href="${escapeHtml(a.url)}" target="_blank" rel="sponsored noopener">
-        <span class="aff-tag">贊助・${escapeHtml(a.tag)}</span>
-        <strong>${escapeHtml(a.title)}</strong>
-        <span class="muted">${escapeHtml(a.desc)}</span>
-        <span class="aff-cta">${escapeHtml(a.cta)} →</span>
-      </a>
-      ${dismissible ? '<button class="ad-close" type="button" aria-label="關閉廣告">✕</button>' : ''}
-    </div>`;
-}
-
 /** 渲染單一版位；slot = sidebar | drawer | banner */
 export function renderAd(el) {
   if (!el) return;
@@ -44,23 +28,20 @@ export function renderAd(el) {
   if (CONFIG.adsenseClient) loadAdsense();
 
   if (CONFIG.adsenseClient && adSlotId) {
-    el.innerHTML = `<span class="ad-label">廣告</span>
+    el.hidden = false;
+    el.innerHTML = `<span class="ad-label">Ad</span>
       ${slot === 'banner' ? '<button class="ad-close" type="button" aria-label="關閉廣告">✕</button>' : ''}
       <ins class="adsbygoogle" style="display:block" data-ad-client="${escapeHtml(CONFIG.adsenseClient)}"
         data-ad-slot="${escapeHtml(adSlotId)}" data-ad-format="${slot === 'banner' ? 'horizontal' : 'auto'}"
         data-full-width-responsive="true"></ins>`;
     try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) { console.warn('[adsense]', e); }
-  } else {
-    el.innerHTML = affiliateCard(slot === 'banner');
-  }
-
-  const closeBtn = el.querySelector('.ad-close');
-  if (closeBtn) {
-    closeBtn.addEventListener('click', (e) => {
+    el.querySelector('.ad-close')?.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
       el.hidden = true;
     });
+  } else {
+    el.innerHTML = '';
   }
 }
 

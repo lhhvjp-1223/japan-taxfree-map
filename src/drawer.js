@@ -2,10 +2,11 @@
 //  商店詳情抽屜、QR Code 預覽、Modal、Google Form 預填回報
 // =============================================================================
 import QRCode from 'qrcode';
-import { CONFIG, CATEGORY_MAP, REFUND_METHODS, REFUND_PROVIDER_MAP } from './config.js';
+import { CONFIG, CATEGORY_MAP } from './config.js';
 import {
   escapeHtml as h, isOpenAt, jstNow, googleMapsUrl, googleMapsDirectionsUrl, copyText, toast,
 } from './utils.js';
+import { t, brandDisplayName } from './i18n.js';
 import { renderAd } from './ads.js';
 
 // ---------------------------------------------------------------------------
@@ -51,7 +52,7 @@ export function reportUrl(store, issue = '') {
 export function openReport(store, issue) {
   const url = reportUrl(store, issue);
   if (!url) {
-    toast('回報表單尚未設定（VITE_GOOGLE_FORM_URL）');
+    toast(t('formUnset'));
     return;
   }
   window.open(url, '_blank', 'noopener');
@@ -69,13 +70,13 @@ export async function openQr({ title, subtitle, payload, note }) {
       <code class="qr-payload">${h(payload)}</code>
       ${note ? `<p class="small muted">${h(note)}</p>` : ''}
       <div class="row-actions center">
-        <button class="btn" id="qrCopy">複製內容</button>
-        <button class="btn ghost" id="qrDownload">下載 PNG</button>
+        <button class="btn" id="qrCopy">${h(t('copy'))}</button>
+        <button class="btn ghost" id="qrDownload">PNG</button>
       </div>
     </div>`, 'qr');
   const canvas = document.getElementById('qrCanvas');
   await QRCode.toCanvas(canvas, payload, { width: 260, margin: 1, errorCorrectionLevel: 'M' });
-  document.getElementById('qrCopy').onclick = async () => toast((await copyText(payload)) ? '已複製' : '複製失敗');
+  document.getElementById('qrCopy').onclick = async () => toast((await copyText(payload)) ? t('copied') : t('copyFail'));
   document.getElementById('qrDownload').onclick = () => {
     const a = document.createElement('a');
     a.href = canvas.toDataURL('image/png');
@@ -113,28 +114,28 @@ export function shareUrl(store) {
 
 function hoursBadge(store) {
   const open = isOpenAt(store, jstNow().time);
-  if (open === null) return '<span class="pill muted">營業時間未提供</span>';
-  return open ? '<span class="pill ok">● 營業中</span>' : '<span class="pill bad">● 已打烊</span>';
+  if (open === null) return `<span class="pill muted">${h(t('hoursUnknown'))}</span>`;
+  return open ? `<span class="pill ok">● ${h(t('openNow'))}</span>` : `<span class="pill bad">● ${h(t('closedNow'))}</span>`;
 }
 
 function couponBlock(store) {
   const c = store.coupon;
   if (!c || !Object.keys(c).length) {
-    return `<div class="coupon empty">目前沒有收錄此品牌的優惠券。<a href="#" data-act="report-coupon">提供優惠資訊</a></div>`;
+    return `<div class="coupon empty">${h(t('noCoupon'))}<a href="#" data-act="report-coupon">${h(t('provideCoupon'))}</a></div>`;
   }
   const expired = !store.has_coupon;
   return `
     <div class="coupon ${expired ? 'expired' : ''}">
       <div class="coupon-left">
-        <div class="coupon-discount">${h(c.discount || '優惠')}</div>
+        <div class="coupon-discount">${h(c.discount || '')}</div>
         <div class="coupon-title">${h(c.title || '')}</div>
-        ${c.code ? `<div class="coupon-code"><code>${h(c.code)}</code><button class="mini" data-act="copy-code">複製</button></div>` : ''}
-        <div class="coupon-meta">${c.expires ? `有效期限至 ${h(c.expires)}` : '長期有效'}${expired ? '（已過期）' : ''}</div>
-        ${c.conditions ? `<details><summary>使用條件</summary><p>${h(c.conditions)}</p></details>` : ''}
+        ${c.code ? `<div class="coupon-code"><code>${h(c.code)}</code><button class="mini" data-act="copy-code">${h(t('copy'))}</button></div>` : ''}
+        <div class="coupon-meta">${c.expires ? h(t('couponValidTo', { d: c.expires })) : h(t('couponLongTerm'))}${expired ? h(t('couponExpired')) : ''}</div>
+        ${c.conditions ? `<details><summary>${h(t('couponConditions'))}</summary><p>${h(c.conditions)}</p></details>` : ''}
       </div>
       <div class="coupon-right">
         ${(c.url || c.code) && !expired ? '<button class="btn small gold" data-act="qr">QR Code</button>' : ''}
-        ${c.url ? `<a class="btn small ghost" href="${h(c.url)}" target="_blank" rel="noopener">官方頁面</a>` : ''}
+        ${c.url ? `<a class="btn small ghost" href="${h(c.url)}" target="_blank" rel="noopener">${h(t('website'))}</a>` : ''}
       </div>
     </div>`;
 }
@@ -142,43 +143,48 @@ function couponBlock(store) {
 export function openDrawer(store) {
   currentStore = store;
   const cat = CATEGORY_MAP[store.category] || CATEGORY_MAP.other;
+  const catLabel = t(`cat_${cat.id}`);
+  const provLabel = t(`prov_${store.refund_provider || 'other'}`);
+  const methLabel = store.refund_method ? t(`meth_${store.refund_method}`) : '—';
+  const bName = brandDisplayName(store);
+
   drawerBody.innerHTML = `
     <div class="d-head" style="--cat:${cat.color}">
-      <span class="cat-tag"><i style="background:${cat.color}"></i>${h(cat.label)}</span>
-      ${store.has_coupon ? '<span class="pill gold">🎟️ 有優惠券</span>' : ''}
+      <span class="cat-tag"><i style="background:${cat.color}"></i>${h(catLabel)}</span>
+      ${store.has_coupon ? `<span class="pill gold">${h(t('hasCouponBadge'))}</span>` : ''}
       <h2>${h(store.name)}</h2>
-      <p class="muted">${h(store.brand_name || '')}${store.brand_name_ja ? `｜${h(store.brand_name_ja)}` : ''}</p>
+      <p class="muted">${h(bName)}${store.brand_name_ja && store.brand_name_ja !== bName ? `｜${h(store.brand_name_ja)}` : ''}</p>
     </div>
 
     <div class="d-actions">
-      <a class="btn primary" href="${googleMapsDirectionsUrl(store)}" target="_blank" rel="noopener">🧭 導航</a>
+      <a class="btn primary" href="${googleMapsDirectionsUrl(store)}" target="_blank" rel="noopener">${h(t('directions'))}</a>
       <a class="btn" href="${googleMapsUrl(store)}" target="_blank" rel="noopener">Google Maps</a>
-      <button class="btn ghost" data-act="share">分享</button>
+      <button class="btn ghost" data-act="share">${h(t('share'))}</button>
     </div>
 
-    <h3 class="d-sec">優惠券</h3>
+    <h3 class="d-sec">${h(t('couponSec'))}</h3>
     ${couponBlock(store)}
 
-    <h3 class="d-sec">退稅資訊</h3>
+    <h3 class="d-sec">${h(t('taxFreeSec'))}</h3>
     <dl class="d-grid">
-      <dt>退稅平台</dt><dd>${h(REFUND_PROVIDER_MAP[store.refund_provider]?.label || store.refund_provider || '—')}</dd>
-      <dt>退稅方式</dt><dd>${h(REFUND_METHODS[store.refund_method] || store.refund_method || '—')}</dd>
-      <dt>門檻</dt><dd>同店同日合計 ¥5,000（未稅）以上</dd>
+      <dt>${h(t('refundProvider'))}</dt><dd>${h(provLabel)}</dd>
+      <dt>${h(t('refundMethod'))}</dt><dd>${h(methLabel)}</dd>
+      <dt>${h(t('threshold'))}</dt><dd>${h(t('thresholdDesc'))}</dd>
     </dl>
 
-    <h3 class="d-sec">店家資訊</h3>
+    <h3 class="d-sec">${h(t('storeInfoSec'))}</h3>
     <dl class="d-grid">
-      <dt>營業時間</dt><dd>${h(store.opening_hours || '—')} ${hoursBadge(store)}</dd>
-      <dt>地址</dt><dd>${h(store.address || '—')} <button class="mini" data-act="copy-addr">複製</button></dd>
-      <dt>地區</dt><dd>${h(store.city || '')}${store.area ? ` · ${h(store.area)}` : ''}</dd>
-      ${store.phone ? `<dt>電話</dt><dd><a href="tel:${h(store.phone)}">${h(store.phone)}</a></dd>` : ''}
-      ${store.website ? `<dt>官網</dt><dd><a href="${h(store.website)}" target="_blank" rel="noopener">${h(store.website.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</a></dd>` : ''}
+      <dt>${h(t('openingHours'))}</dt><dd>${h(store.opening_hours || '—')} ${hoursBadge(store)}</dd>
+      <dt>${h(t('address'))}</dt><dd>${h(store.address || '—')} <button class="mini" data-act="copy-addr">${h(t('copy'))}</button></dd>
+      <dt>${h(t('region'))}</dt><dd>${h(store.city || '')}${store.area ? ` · ${h(store.area)}` : ''}</dd>
+      ${store.phone ? `<dt>${h(t('phone'))}</dt><dd><a href="tel:${h(store.phone)}">${h(store.phone)}</a></dd>` : ''}
+      ${store.website ? `<dt>${h(t('website'))}</dt><dd><a href="${h(store.website)}" target="_blank" rel="noopener">${h(store.website.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</a></dd>` : ''}
     </dl>
 
     <div class="d-report">
-      <span class="muted small">資訊有誤或已歇業？</span>
-      <button class="btn small ghost" data-act="report">回報錯誤</button>
-      <button class="btn small ghost" data-act="share-qr">店家 QR</button>
+      <span class="muted small">${h(t('reportPrompt'))}</span>
+      <button class="btn small ghost" data-act="report">${h(t('reportError'))}</button>
+      <button class="btn small ghost" data-act="share-qr">${h(t('storeQr'))}</button>
     </div>
 
     <div class="ad-slot" data-ad="drawer"></div>
@@ -190,30 +196,33 @@ export function openDrawer(store) {
   drawerBody.scrollTop = 0;
 }
 
+export function refreshDrawerIfOpen() {
+  if (currentStore && drawer.classList.contains('open')) openDrawer(currentStore);
+}
+
 drawerBody.addEventListener('click', async (e) => {
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (!act || !currentStore) return;
   e.preventDefault();
   const s = currentStore;
   switch (act) {
-    case 'copy-code': toast((await copyText(s.coupon.code)) ? `已複製優惠碼 ${s.coupon.code}` : '複製失敗'); break;
-    case 'copy-addr': toast((await copyText(s.address || '')) ? '已複製地址' : '複製失敗'); break;
+    case 'copy-code': toast((await copyText(s.coupon.code)) ? `${t('copied')} ${s.coupon.code}` : t('copyFail')); break;
+    case 'copy-addr': toast((await copyText(s.address || '')) ? t('copied') : t('copyFail')); break;
     case 'qr':
       openQr({
-        title: s.coupon.title || '優惠券',
-        subtitle: `${s.brand_name}｜${s.coupon.discount || ''}`,
+        title: s.coupon.title || 'Coupon',
+        subtitle: `${brandDisplayName(s)}｜${s.coupon.discount || ''}`,
         payload: s.coupon.url || s.coupon.code,
-        note: '結帳時出示給店員掃描；請調高螢幕亮度。',
       });
       break;
     case 'share-qr':
-      openQr({ title: s.name, subtitle: '掃描開啟此店家頁面', payload: shareUrl(s) });
+      openQr({ title: s.name, subtitle: t('storeQr'), payload: shareUrl(s) });
       break;
     case 'share': {
       const url = shareUrl(s);
       if (navigator.share) {
-        try { await navigator.share({ title: s.name, text: `${s.name}｜日本退稅・優惠券地圖`, url }); } catch { /* 使用者取消 */ }
-      } else toast((await copyText(url)) ? '已複製分享連結' : '複製失敗');
+        try { await navigator.share({ title: s.name, text: `${s.name}｜${t('title')}`, url }); } catch { /* cancelled */ }
+      } else toast((await copyText(url)) ? t('copied') : t('copyFail'));
       break;
     }
     case 'report': openReport(s, '資訊錯誤'); break;

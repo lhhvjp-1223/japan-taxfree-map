@@ -8,6 +8,7 @@ import { Protocol } from 'pmtiles';
 import { layers, namedFlavor } from '@protomaps/basemaps';
 import { CONFIG, HAS_PMTILES, CATEGORIES, DEFAULT_VIEW } from './config.js';
 import { toast } from './utils.js';
+import { t } from './i18n.js';
 
 maplibregl.setWorkerUrl(maplibreWorkerUrl);
 
@@ -74,7 +75,7 @@ export function createMap(container) {
     if (!usingFallback && (e.sourceId === 'protomaps' || /pmtiles/i.test(msg))) {
       usingFallback = true;
       console.warn('[map] PMTiles 載入失敗，改用 OpenFreeMap：', msg);
-      toast('向量底圖載入失敗，已改用備援底圖');
+      toast(t('tileFallback'));
       map.setStyle(CONFIG.fallbackStyleUrl);
     }
   });

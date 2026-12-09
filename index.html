@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>日本退稅・優惠券地圖｜免稅店、藥妝、電器、百貨優惠一次查</title>
-  <meta name="description" content="日本免稅（退稅）店家與折價優惠券地圖：依城市、商圈、退稅平台、關門時間、分類篩選，一鍵開啟 Google Maps 導航。" />
+  <meta name="description" content="日本免稅（退稅）店家與折價優惠券地圖：依城市、商圈、品牌、退稅平台、關門時間、分類篩選，一鍵開啟 Google Maps 導航。" />
   <meta name="theme-color" content="#e11d48" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="日本退稅・優惠券地圖" />
@@ -19,16 +19,17 @@
     <aside id="sidebar" aria-label="篩選條件">
       <header class="brand">
         <div class="logo">🇯🇵</div>
-        <div>
-          <h1>日本退稅・優惠券地圖</h1>
-          <p class="sub">Tax-Free &amp; Coupon Map</p>
+        <div class="brand-text">
+          <h1 data-i18n="title">日本退稅・優惠券地圖</h1>
+          <p class="sub" data-i18n="subtitle">Tax-Free &amp; Coupon Map</p>
         </div>
+        <select id="langSelect" class="lang-select" aria-label="Language"></select>
         <button class="icon-btn only-mobile" id="closeSidebar" aria-label="關閉篩選">✕</button>
       </header>
 
       <div class="panel-scroll">
         <section class="field">
-          <label for="keyword">關鍵字搜尋 <small>（可多個，用空白分隔）</small></label>
+          <label for="keyword"><span data-i18n="keywordLabel">關鍵字搜尋</span> <small data-i18n="keywordHint">（可多個，用空白分隔）</small></label>
           <div class="search-wrap">
             <input id="keyword" type="search" placeholder="例：新宿 藥妝 松本清" autocomplete="off" />
             <button class="icon-btn" id="clearKeyword" aria-label="清除">✕</button>
@@ -37,22 +38,27 @@
 
         <section class="field two-col">
           <div>
-            <label for="citySelect">城市</label>
+            <label for="citySelect" data-i18n="cityLabel">城市</label>
             <select id="citySelect"><option value="">全部城市</option></select>
           </div>
           <div>
-            <label for="areaSelect">商圈</label>
+            <label for="areaSelect" data-i18n="areaLabel">商圈</label>
             <select id="areaSelect" disabled><option value="">全部商圈</option></select>
           </div>
         </section>
 
         <section class="field">
-          <label>退稅平台／服務商 <small>（可複選）</small></label>
+          <label for="brandSelect" data-i18n="brandLabel">品牌</label>
+          <select id="brandSelect"><option value="">全部品牌</option></select>
+        </section>
+
+        <section class="field">
+          <label><span data-i18n="providerLabel">退稅平台／服務商</span> <small data-i18n="multiHint">（可複選）</small></label>
           <div class="chips" id="providerChips"></div>
         </section>
 
         <section class="field">
-          <label for="hoursSelect">關門時間 <small id="jstClock"></small></label>
+          <label for="hoursSelect"><span data-i18n="hoursLabel">關門時間</span> <small id="jstClock"></small></label>
           <select id="hoursSelect">
             <option value="all">不限</option>
             <option value="24h">24 小時營業</option>
@@ -60,7 +66,7 @@
         </section>
 
         <section class="field">
-          <label>分類 <small>（可複選）</small></label>
+          <label><span data-i18n="categoryLabel">分類</span> <small data-i18n="multiHint">（可複選）</small></label>
           <div class="chips" id="categoryChips"></div>
         </section>
 
@@ -68,23 +74,23 @@
           <label class="switch">
             <input type="checkbox" id="couponOnly" />
             <span class="slider"></span>
-            <span>🎟️ 僅顯示有優惠券的店家</span>
+            <span data-i18n="couponOnly">🎟️ 僅顯示有優惠券的店家</span>
           </label>
           <label class="switch">
             <input type="checkbox" id="autoGmaps" />
             <span class="slider"></span>
-            <span>📍 點擊店家自動開啟 Google Maps</span>
+            <span data-i18n="autoGmaps">📍 點擊店家自動開啟 Google Maps</span>
           </label>
         </section>
 
         <div class="row-actions">
-          <button class="btn ghost" id="resetFilters">重設篩選</button>
-          <button class="btn ghost" id="reportNew">＋ 回報新店家</button>
+          <button class="btn ghost" id="resetFilters" data-i18n="resetFilters">重設篩選</button>
+          <button class="btn ghost" id="reportNew" data-i18n="reportNew">＋ 回報新店家</button>
         </div>
 
         <section class="results">
           <div class="results-head">
-            <h2>視野內店家</h2>
+            <h2 data-i18n="resultsTitle">視野內店家</h2>
             <span id="resultCount" class="muted">—</span>
           </div>
           <ul id="storeList" class="store-list"></ul>
@@ -93,9 +99,9 @@
         <div class="ad-slot" data-ad="sidebar"></div>
 
         <footer class="foot">
-          <p>資料僅供參考，實際退稅規定、手續費與優惠以店家及日本國稅廳公告為準。</p>
+          <p data-i18n="disclaimer">資料僅供參考，實際退稅規定與優惠以店家及日本國稅廳公告為準。</p>
           <p>
-            <a href="#" id="openAbout">關於本站</a> ·
+            <a href="#" id="openAbout" data-i18n="about">關於本站</a> ·
             <span id="dataMode"></span>
           </p>
         </footer>
@@ -106,7 +112,7 @@
     <main id="mapWrap">
       <div id="map" role="application" aria-label="日本退稅店家地圖"></div>
 
-      <button class="fab only-mobile" id="openSidebar">☰ 篩選</button>
+      <button class="fab only-mobile" id="openSidebar" data-i18n="openFilter">☰ 篩選</button>
 
       <div id="statusPill" class="status-pill">
         <span class="spinner" hidden></span>
@@ -114,7 +120,7 @@
       </div>
 
       <div class="legend" id="legend">
-        <button class="legend-toggle" id="legendToggle" aria-expanded="true">圖例</button>
+        <button class="legend-toggle" id="legendToggle" aria-expanded="true" data-i18n="legendTitle">圖例</button>
         <div class="legend-body" id="legendBody"></div>
       </div>
 
@@ -145,7 +151,6 @@
       <li>資料：Supabase PostGIS，依視野即時查詢</li>
       <li>發現資料錯誤？點店家詳情中的「回報錯誤」即可協助更新。</li>
     </ul>
-    <p class="muted small">本站部分連結為聯盟行銷連結，透過連結消費本站可能獲得分潤，不影響您的價格。</p>
   </template>
 
   <script type="module" src="/src/main.js"></script>

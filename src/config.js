@@ -124,11 +124,3 @@ export const CITIES = [
 
 export const JAPAN_BOUNDS = [[122.5, 23.8], [146.5, 46.0]];
 export const DEFAULT_VIEW = { center: [137.5, 36.4], zoom: 4.8 };
-
-// 聯盟行銷（未設定 AdSense 時顯示；請替換成你的推廣連結）
-export const AFFILIATES = [
-  { title: '日本 eSIM 上網卡', desc: '落地即用，免換卡・吃到飽方案', cta: '查看方案', url: 'https://www.klook.com/', tag: 'Klook' },
-  { title: 'JR Pass／地區周遊券', desc: '新幹線・特急無限搭乘', cta: '立即預訂', url: 'https://www.kkday.com/', tag: 'KKday' },
-  { title: '海外刷卡回饋信用卡', desc: '日本消費最高 5% 回饋', cta: '了解更多', url: '#', tag: '推薦' },
-  { title: '日本飯店早鳥優惠', desc: '熱門商圈步行可達住宿', cta: '找飯店', url: 'https://www.agoda.com/', tag: 'Agoda' },
-];

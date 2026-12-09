@@ -4,9 +4,10 @@
 import './style.css';
 import { CONFIG, HAS_SUPABASE, HAS_PMTILES, CATEGORIES, CATEGORY_MAP, REFUND_PROVIDERS, REFUND_PROVIDER_MAP } from './config.js';
 import { createMap, addStoreLayers, setSelected, storesToGeoJSON, cellsToGeoJSON, EMPTY } from './map.js';
-import { searchStores, gridClusters, getFilterOptions, getStore } from './api.js';
-import { openDrawer, closeDrawer, onDrawerClose, openTemplate, openReport } from './drawer.js';
+import { searchStores, gridClusters, getFilterOptions, getBrandOptions, getStore } from './api.js';
+import { openDrawer, onDrawerClose, refreshDrawerIfOpen, openTemplate, openReport } from './drawer.js';
 import { renderAllAds, notifyAdMobStoreView } from './ads.js';
+import { LANGS, getLang, setLang, t, brandDisplayName } from './i18n.js';
 import {
   debounce, parseKeywords, escapeHtml as h, bboxContains, padBbox, jstNow, isOpenAt, googleMapsUrl, toast,
 } from './utils.js';
@@ -17,10 +18,13 @@ const $ = (id) => document.getElementById(id);
 //  狀態
 // ---------------------------------------------------------------------------
 const params = new URLSearchParams(location.search);
+if (params.get('lang')) setLang(params.get('lang'));
+
 const state = {
   filters: {
     city: params.get('city') || '',
     area: params.get('area') || '',
+    brand: params.get('brand') || '',
     categories: (params.get('cat') || '').split(',').filter((c) => CATEGORY_MAP[c]),
     refundProviders: (params.get('provider') || '').split(',').filter((p) => REFUND_PROVIDER_MAP[p]),
     hours: /^(all|24h|\d{2}:\d{2})$/.test(params.get('hours') || '') ? params.get('hours') : 'all',
@@ -29,13 +33,15 @@ const state = {
   },
   autoGmaps: localStorage.getItem('autoGmaps') === '1',
   cities: [],
+  brands: [],
   storesById: new Map(),
   selectedId: null,
   mode: null,
-  last: null, // { key, bbox, complete, mode, zoomBucket }
+  last: null,
   abort: null,
   reqSeq: 0,
   geo: { stores: EMPTY, agg: EMPTY },
+  lastStatus: { key: 'loadingMap', vars: null, loading: false },
 };
 
 const filterKey = () => JSON.stringify(state.filters);
@@ -45,12 +51,14 @@ function syncUrl() {
   const f = state.filters;
   if (f.city) p.set('city', f.city);
   if (f.area) p.set('area', f.area);
+  if (f.brand) p.set('brand', f.brand);
   if (f.categories.length) p.set('cat', f.categories.join(','));
   if (f.refundProviders.length) p.set('provider', f.refundProviders.join(','));
   if (f.hours !== 'all') p.set('hours', f.hours);
   if (f.couponOnly) p.set('coupon', '1');
   if (f.keywords.length) p.set('q', f.keywords.join(' '));
   if (state.selectedId != null) p.set('store', state.selectedId);
+  if (getLang() !== 'zh-Hant') p.set('lang', getLang());
   const qs = p.toString();
   history.replaceState(null, '', `${location.pathname}${qs ? `?${qs}` : ''}${location.hash}`);
 }
@@ -86,8 +94,9 @@ function currentBbox() {
   return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map((v) => +v.toFixed(5));
 }
 
-function setStatus(text, loading = false) {
-  $('statusText').innerHTML = text;
+function setStatus(key, vars = null, loading = false) {
+  state.lastStatus = { key, vars, loading };
+  $('statusText').innerHTML = t(key, vars);
   document.querySelector('#statusPill .spinner').hidden = !loading;
 }
 
@@ -100,7 +109,6 @@ async function refresh(force) {
   const zoomBucket = mode === 'agg' ? Math.floor(zoom) : null;
   const last = state.last;
 
-  // 快取命中：視野仍在上次撈取（已擴張 25%）的範圍內，且結果未被 500 筆截斷 → 不重新查詢
   if (!force && last && last.key === key && last.mode === mode && last.complete
       && last.zoomBucket === zoomBucket && bboxContains(last.bbox, view)) {
     renderList();
@@ -112,7 +120,7 @@ async function refresh(force) {
   state.abort = ctrl;
   const seq = ++state.reqSeq;
   const fetchBbox = padBbox(view, 0.25);
-  setStatus('更新中…', true);
+  setStatus('updating', null, true);
 
   try {
     if (mode === 'agg') {
@@ -125,7 +133,7 @@ async function refresh(force) {
       state.mode = mode;
       state.aggTotal = total;
       state.aggCells = cells;
-      setStatus(total ? `此區域約 <b>${total.toLocaleString()}</b> 間店・放大查看店家` : '此區域沒有符合條件的店家');
+      setStatus(total ? 'aggStatus' : 'aggEmpty', { n: total.toLocaleString() });
     } else {
       const { stores, total } = await searchStores(fetchBbox, state.filters, ctrl.signal);
       if (seq !== state.reqSeq) return;
@@ -139,15 +147,13 @@ async function refresh(force) {
       state.last = { key, bbox: fetchBbox, complete, mode, zoomBucket };
       state.mode = mode;
       state.total = total;
-      setStatus(complete
-        ? `找到 <b>${total.toLocaleString()}</b> 間店`
-        : `共 <b>${total.toLocaleString()}</b> 間・顯示最近 ${stores.length} 間，放大看更多`);
+      setStatus(complete ? 'foundStores' : 'foundPartial', { n: total.toLocaleString(), shown: stores.length });
     }
     renderList();
   } catch (err) {
     if (err.name === 'AbortError') return;
     console.error(err);
-    setStatus('⚠️ 資料載入失敗，請稍後再試');
+    setStatus('loadError');
   }
 }
 
@@ -211,9 +217,9 @@ function renderList() {
     const byCity = {};
     for (const c of state.aggCells || []) if (c.city) byCity[c.city] = (byCity[c.city] || 0) + Number(c.store_count);
     const top = Object.entries(byCity).sort((a, b) => b[1] - a[1]).slice(0, 12);
-    countEl.textContent = state.aggTotal ? `約 ${state.aggTotal.toLocaleString()} 間` : '0 間';
-    ul.innerHTML = `<li class="hint">放大地圖（縮放 ≥ ${CONFIG.aggregateBelowZoom}）即可看到店家列表，或點選城市：</li>`
-      + top.map(([city, n]) => `<li class="city-row" data-city="${h(city)}"><span>📍 ${h(city)}</span><span class="muted">${n.toLocaleString()} 間</span></li>`).join('');
+    countEl.textContent = state.aggTotal ? t('approxUnit', { n: state.aggTotal.toLocaleString() }) : t('storesUnit', { n: 0 });
+    ul.innerHTML = `<li class="hint">${h(t('aggListHint', { z: CONFIG.aggregateBelowZoom }))}</li>`
+      + top.map(([city, n]) => `<li class="city-row" data-city="${h(city)}"><span>📍 ${h(city)}</span><span class="muted">${h(t('storesUnit', { n: n.toLocaleString() }))}</span></li>`).join('');
     return;
   }
 
@@ -225,9 +231,9 @@ function renderList() {
   }
   visible.sort((a, b) => (b.has_coupon - a.has_coupon)
     || (((a.lng - c.lng) ** 2 + (a.lat - c.lat) ** 2) - ((b.lng - c.lng) ** 2 + (b.lat - c.lat) ** 2)));
-  countEl.textContent = `${visible.length.toLocaleString()} 間${state.last && !state.last.complete ? '+' : ''}`;
+  countEl.textContent = t('storesUnit', { n: `${visible.length.toLocaleString()}${state.last && !state.last.complete ? '+' : ''}` });
   if (!visible.length) {
-    ul.innerHTML = '<li class="hint">此視野內沒有符合條件的店家，試著移動地圖或放寬篩選。</li>';
+    ul.innerHTML = `<li class="hint">${h(t('emptyList'))}</li>`;
     return;
   }
   const now = jstNow().time;
@@ -238,11 +244,11 @@ function renderList() {
       <i class="dot" style="background:${cat.color}"></i>
       <div class="sr-main">
         <div class="sr-name">${h(st.name)}</div>
-        <div class="sr-meta">${h(cat.label)} · ${h(st.area || st.city || '')}${open === true ? ' · <span class="ok-t">營業中</span>' : open === false ? ' · <span class="bad-t">已打烊</span>' : ''}</div>
+        <div class="sr-meta">${h(t(`cat_${cat.id}`))} · ${h(st.area || st.city || '')}${open === true ? ` · <span class="ok-t">${h(t('openNow'))}</span>` : open === false ? ` · <span class="bad-t">${h(t('closedNow'))}</span>` : ''}</div>
       </div>
-      ${st.has_coupon ? `<span class="pill gold sm">${h(st.coupon?.discount || '優惠')}</span>` : ''}
+      ${st.has_coupon ? `<span class="pill gold sm">${h(st.coupon?.discount || 'Coupon')}</span>` : ''}
     </li>`;
-  }).join('') + (visible.length > 80 ? `<li class="hint">還有 ${visible.length - 80} 間，請放大地圖或加入篩選條件</li>` : '');
+  }).join('') + (visible.length > 80 ? `<li class="hint">${h(t('moreStores', { n: visible.length - 80 }))}</li>` : '');
 }
 
 $('storeList').addEventListener('click', (e) => {
@@ -268,14 +274,14 @@ function onFiltersChanged() {
 
 function updateResetVisibility() {
   const f = state.filters;
-  const active = f.city || f.area || f.categories.length || f.refundProviders.length || f.hours !== 'all' || f.couponOnly || f.keywords.length;
+  const active = f.city || f.area || f.brand || f.categories.length || f.refundProviders.length || f.hours !== 'all' || f.couponOnly || f.keywords.length;
   $('resetFilters').classList.toggle('attn', Boolean(active));
 }
 
 function fillCities() {
   const sel = $('citySelect');
-  sel.innerHTML = '<option value="">全部城市</option>'
-    + state.cities.map((c) => `<option value="${h(c.name)}">${h(c.name)}${c.count ? `（${c.count}）` : ''}</option>`).join('');
+  sel.innerHTML = `<option value="">${h(t('allCities'))}</option>`
+    + state.cities.map((c) => `<option value="${h(c.name)}">${h(c.name)}${c.count ? ` (${c.count})` : ''}</option>`).join('');
   sel.value = state.filters.city;
   fillAreas();
 }
@@ -284,9 +290,16 @@ function fillAreas() {
   const sel = $('areaSelect');
   const city = state.cities.find((c) => c.name === state.filters.city);
   sel.disabled = !city;
-  sel.innerHTML = '<option value="">全部商圈</option>'
-    + (city?.areas || []).map((a) => `<option value="${h(a.name)}">${h(a.name)}${a.count ? `（${a.count}）` : ''}</option>`).join('');
+  sel.innerHTML = `<option value="">${h(t('allAreas'))}</option>`
+    + (city?.areas || []).map((a) => `<option value="${h(a.name)}">${h(a.name)}${a.count ? ` (${a.count})` : ''}</option>`).join('');
   sel.value = state.filters.area;
+}
+
+function fillBrands() {
+  const sel = $('brandSelect');
+  sel.innerHTML = `<option value="">${h(t('allBrands'))}</option>`
+    + state.brands.map((b) => `<option value="${h(b.name)}">${h(brandDisplayName(b))}${b.store_count ? ` (${b.store_count})` : ''}</option>`).join('');
+  sel.value = state.filters.brand;
 }
 
 function onCityChange() {
@@ -307,18 +320,22 @@ $('areaSelect').addEventListener('change', () => {
   else if (city) map.flyTo({ center: city.center, zoom: city.zoom || 12 });
   onFiltersChanged();
 });
+$('brandSelect').addEventListener('change', (e) => {
+  state.filters.brand = e.target.value;
+  onFiltersChanged();
+});
 
 function fillClosingHours() {
   const sel = $('hoursSelect');
-  const opts = ['<option value="all">不限</option>', '<option value="24h">24 小時營業</option>'];
-  // 17:00 ~ 03:00，每半小時一格
+  const opts = [`<option value="all">${h(t('allHours'))}</option>`, `<option value="24h">${h(t('open24h'))}</option>`];
   for (let m = 17 * 60; m <= 27 * 60; m += 30) {
     const h24 = Math.floor(m / 60) % 24;
     const min = m % 60;
     const v = `${String(h24).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
-    opts.push(`<option value="${v}">${v}${m >= 24 * 60 ? '（跨夜）' : ''}</option>`);
+    opts.push(`<option value="${v}">${v}${m >= 24 * 60 ? h(t('overnight')) : ''}</option>`);
   }
   sel.innerHTML = opts.join('');
+  sel.value = state.filters.hours;
 }
 
 $('hoursSelect').addEventListener('change', (e) => { state.filters.hours = e.target.value; onFiltersChanged(); });
@@ -326,11 +343,11 @@ $('hoursSelect').addEventListener('change', (e) => { state.filters.hours = e.tar
 function renderChips() {
   $('categoryChips').innerHTML = CATEGORIES.map((c) => `
     <button class="chip${state.filters.categories.includes(c.id) ? ' on' : ''}" data-cat="${c.id}" style="--c:${c.color}">
-      <i></i>${h(c.label)}
+      <i></i>${h(t(`cat_${c.id}`))}
     </button>`).join('');
   $('providerChips').innerHTML = REFUND_PROVIDERS.map((p) => `
     <button class="chip${state.filters.refundProviders.includes(p.id) ? ' on' : ''}" data-provider="${p.id}" style="--c:${p.color}">
-      <i></i>${h(p.label)}
+      <i></i>${h(t(`prov_${p.id}`))}
     </button>`).join('');
 }
 $('providerChips').addEventListener('click', (e) => {
@@ -358,7 +375,7 @@ $('couponOnly').addEventListener('change', (e) => { state.filters.couponOnly = e
 $('autoGmaps').addEventListener('change', (e) => {
   state.autoGmaps = e.target.checked;
   localStorage.setItem('autoGmaps', state.autoGmaps ? '1' : '0');
-  toast(state.autoGmaps ? '點擊店家時將同時開啟 Google Maps' : '已關閉自動開啟 Google Maps');
+  toast(t(state.autoGmaps ? 'autoGmapsOn' : 'autoGmapsOff'));
 });
 
 const onKeyword = debounce(() => {
@@ -372,7 +389,7 @@ $('keyword').addEventListener('keydown', (e) => { if (e.key === 'Enter') { onKey
 $('clearKeyword').addEventListener('click', () => { $('keyword').value = ''; onKeyword(); $('keyword').focus(); });
 
 $('resetFilters').addEventListener('click', () => {
-  Object.assign(state.filters, { city: '', area: '', categories: [], refundProviders: [], hours: 'all', couponOnly: false, keywords: [] });
+  Object.assign(state.filters, { city: '', area: '', brand: '', categories: [], refundProviders: [], hours: 'all', couponOnly: false, keywords: [] });
   syncControls();
   onFiltersChanged();
 });
@@ -385,15 +402,44 @@ function syncControls() {
   $('autoGmaps').checked = state.autoGmaps;
   renderChips();
   fillCities();
+  fillBrands();
   updateResetVisibility();
 }
 
 // ---------------------------------------------------------------------------
-//  其他 UI
+//  多語系切換與其他 UI
 // ---------------------------------------------------------------------------
+function applyI18n() {
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    el.textContent = t(el.dataset.i18n);
+  });
+  $('keyword').placeholder = t('keywordPlaceholder');
+  $('dataMode').innerHTML = HAS_SUPABASE
+    ? `<span class="ok-t">${h(t('modeLive'))}</span>`
+    : `<span class="warn-t">${h(t('modeDemo'))}</span>`;
+  document.title = t('title');
+  tickClock();
+  renderLegend();
+  fillClosingHours();
+  renderChips();
+  fillCities();
+  fillBrands();
+  renderList();
+  setStatus(state.lastStatus.key, state.lastStatus.vars, state.lastStatus.loading);
+  refreshDrawerIfOpen();
+}
+
+$('langSelect').innerHTML = LANGS.map((l) => `<option value="${l.id}">${l.label}</option>`).join('');
+$('langSelect').value = getLang();
+$('langSelect').addEventListener('change', (e) => {
+  setLang(e.target.value);
+  applyI18n();
+  syncUrl();
+});
+
 function renderLegend() {
-  $('legendBody').innerHTML = CATEGORIES.map((c) => `<div><i style="background:${c.color}"></i>${h(c.label)}</div>`).join('')
-    + '<div class="lg-coupon"><i class="ring"></i>金框／金點＝有優惠券</div>';
+  $('legendBody').innerHTML = CATEGORIES.map((c) => `<div><i style="background:${c.color}"></i>${h(t(`cat_${c.id}`))}</div>`).join('')
+    + `<div class="lg-coupon"><i class="ring"></i>${h(t('legendCoupon'))}</div>`;
 }
 $('legendToggle').addEventListener('click', () => {
   const el = $('legend');
@@ -402,7 +448,7 @@ $('legendToggle').addEventListener('click', () => {
 });
 
 function tickClock() {
-  $('jstClock').textContent = `日本時間 ${jstNow().time.slice(0, 5)}`;
+  $('jstClock').textContent = `${t('jstPrefix')} ${jstNow().time.slice(0, 5)}`;
 }
 
 $('openAbout').addEventListener('click', (e) => { e.preventDefault(); openTemplate('tpl-about'); });
@@ -414,19 +460,18 @@ $('closeSidebar').addEventListener('click', () => document.body.classList.remove
 //  啟動
 // ---------------------------------------------------------------------------
 (async function init() {
-  $('dataMode').innerHTML = HAS_SUPABASE ? '<span class="ok-t">● 即時資料</span>' : '<span class="warn-t">● 示範資料模式</span>';
   if (!HAS_SUPABASE) console.info('[config] 未設定 VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY，使用示範資料');
   if (!HAS_PMTILES) console.info('[config] 未設定 VITE_PMTILES_URL，使用 OpenFreeMap 公開樣式');
   if (window.matchMedia('(max-width: 820px)').matches) {
     $('legend').classList.add('collapsed');
     $('legendToggle').setAttribute('aria-expanded', 'false');
   }
-  renderLegend();
-  fillClosingHours();
+  applyI18n();
   renderAllAds();
-  tickClock();
   setInterval(tickClock, 30_000);
-  state.cities = await getFilterOptions();
+  const [cities, brands] = await Promise.all([getFilterOptions(), getBrandOptions()]);
+  state.cities = cities;
+  state.brands = brands;
   syncControls();
   if (!location.hash.includes('map=') && !params.get('store')) {
     const city = state.cities.find((c) => c.name === state.filters.city);

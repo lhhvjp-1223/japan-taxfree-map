@@ -2,7 +2,7 @@
 //  資料存取層：Supabase PostgREST RPC ／ 示範資料（同一介面）
 // =============================================================================
 import { CONFIG, HAS_SUPABASE, CITIES } from './config.js';
-import { getDemoStores } from './demo-data.js';
+import { getDemoStores, DEMO_BRANDS } from './demo-data.js';
 import { jstNow, isOpenAt, closesAtOrAfter, hasValidCoupon } from './utils.js';
 
 const headers = () => ({
@@ -24,6 +24,7 @@ function rpcFilterParams(f) {
     p_city: f.city || null,
     p_area: f.area || null,
     p_categories: f.categories?.length ? f.categories : null,
+    p_brand: f.brand || null,
     p_refund_providers: f.refundProviders?.length ? f.refundProviders : null,
     p_hours: f.hours || 'all',
     p_coupon_only: !!f.couponOnly,
@@ -58,6 +59,7 @@ function demoFilter(bbox, f) {
     if (f.area && raw.area !== f.area) continue;
     const b = raw.brand;
     if (f.categories?.length && !f.categories.includes(b.category)) continue;
+    if (f.brand && b.name !== f.brand) continue;
     if (f.refundProviders?.length && !f.refundProviders.includes(b.refund_provider || 'other')) continue;
     if (f.hours === '24h' && !raw.is_24h) continue;
     if (/^\d{2}:\d{2}$/.test(f.hours) && !closesAtOrAfter(raw, f.hours)) continue;
@@ -150,6 +152,19 @@ export async function getFilterOptions() {
   } catch (err) {
     console.warn('[filter options] fallback to presets', err);
     return base;
+  }
+}
+
+/** 品牌選單（含店數與多語系名稱） */
+export async function getBrandOptions() {
+  const fallback = () => DEMO_BRANDS.map((b) => ({ name: b.name, name_ja: b.name_ja, name_en: b.name_en, category: b.category }));
+  if (!HAS_SUPABASE) return fallback();
+  try {
+    const rows = await rpc('get_brands', {});
+    return rows.length ? rows : fallback();
+  } catch (err) {
+    console.warn('[brand options] fallback to presets', err);
+    return fallback();
   }
 }
 
