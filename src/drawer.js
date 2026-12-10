@@ -176,7 +176,7 @@ export function openDrawer(store) {
 
     <h3 class="d-sec">${h(t('storeInfoSec'))}</h3>
     <dl class="d-grid">
-      <dt>${h(t('openingHours'))}</dt><dd>${h(formatOpeningHours(store, getLang()))} ${hoursBadge(store)}</dd>
+      <dt>${h(t('openingHours'))}</dt><dd class="d-hours"><div class="hours-badge-row">${hoursBadge(store)}</div><div class="hours-lines">${h(formatOpeningHours(store, getLang()))}</div></dd>
       <dt>${h(t('address'))}</dt><dd>${h(store.address || '—')} <button class="mini" data-act="copy-addr">${h(t('copy'))}</button></dd>
       <dt>${h(t('region'))}</dt><dd>${h(placeDisplayName(store.city || ''))}${store.area ? ` · ${h(placeDisplayName(store.area))}` : ''}</dd>
       ${store.phone ? `<dt>${h(t('phone'))}</dt><dd><a href="tel:${h(store.phone)}">${h(store.phone)}</a></dd>` : ''}
@@ -186,7 +186,6 @@ export function openDrawer(store) {
     <div class="d-report">
       <span class="muted small">${h(t('reportPrompt'))}</span>
       <button class="btn small ghost" data-act="report">${h(t('reportError'))}</button>
-      <button class="btn small ghost" data-act="share-qr">${h(t('storeQr'))}</button>
     </div>
 
     <div class="ad-slot" data-ad="drawer"></div>
@@ -216,9 +215,6 @@ drawerBody.addEventListener('click', async (e) => {
         subtitle: `${brandDisplayName(s)}｜${s.coupon.discount || ''}`,
         payload: s.coupon.url || s.coupon.code,
       });
-      break;
-    case 'share-qr':
-      openQr({ title: s.name, subtitle: t('storeQr'), payload: shareUrl(s) });
       break;
     case 'share': {
       const url = shareUrl(s);

@@ -126,7 +126,7 @@ function formatWeekSlots(slots, lang) {
   const labels = WEEKDAYS_BY_LANG[key];
   const closed = CLOSED_BY_LANG[key];
   const sep = key === 'en' ? ': ' : '：';
-  return labels.map((day, i) => `${day}${sep}${slots[i] === 'CLOSED' ? closed : slots[i]}`).join('; ');
+  return labels.map((day, i) => `${day}${sep}${slots[i] === 'CLOSED' ? closed : slots[i]}`).join('\n');
 }
 
 /**

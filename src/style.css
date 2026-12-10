@@ -200,6 +200,7 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
 .d-grid { display: grid; grid-template-columns: 72px 1fr; gap: 9px 10px; margin: 0; font-size: 13.5px; }
 .d-grid dt { color: var(--muted); }
 .d-grid dd { margin: 0; line-height: 1.5; word-break: break-word; }
+.hours-lines { white-space: pre-line; margin-top: 4px; }
 .d-report { display: flex; align-items: center; gap: 8px; margin-top: 20px; padding-top: 14px; border-top: 1px dashed var(--line); flex-wrap: wrap; }
 .d-report .muted { flex: 1; }
 
