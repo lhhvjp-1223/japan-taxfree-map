@@ -46,6 +46,10 @@ create table if not exists public.stores (
   open_time       time,                                    -- 篩選用：開店時間（JST）
   close_time      time,                                    -- 篩選用：打烊時間（JST）；小於 open_time 代表跨夜
   is_24h          boolean     not null default false,
+  is_tax_free     boolean     not null default false,      -- 分店是否確認支援免稅
+  refund_provider text,                                    -- 分店指定退稅平台（null 時繼承品牌設定，僅 is_tax_free=true 生效）
+  google_maps_url text,                                    -- 直連 Google Maps 店家網址
+  google_place_id text,                                    -- Google Place ID
   phone           text,
   lat             double precision not null,
   lng             double precision not null,
@@ -65,6 +69,12 @@ create table if not exists public.stores (
   constraint stores_lng_chk check (lng between -180 and 180)
 );
 
+-- 既有資料表補齊欄位（idempotent）
+alter table public.stores add column if not exists is_tax_free     boolean not null default false;
+alter table public.stores add column if not exists refund_provider text;
+alter table public.stores add column if not exists google_maps_url text;
+alter table public.stores add column if not exists google_place_id text;
+
 -- -----------------------------------------------------------------------------
 -- 2. 索引
 -- -----------------------------------------------------------------------------
@@ -75,6 +85,7 @@ create index if not exists stores_geom_geom_gix  on public.stores using gist ((g
 -- 屬性索引
 create index if not exists stores_brand_idx      on public.stores (brand_id);
 create index if not exists stores_city_area_idx  on public.stores (city, area);
+create index if not exists stores_tax_free_idx   on public.stores (is_tax_free) where is_tax_free;
 -- 模糊搜尋（pg_trgm）
 create index if not exists stores_search_trgm    on public.stores using gin (search_text extensions.gin_trgm_ops);
 create index if not exists brands_name_trgm      on public.brands using gin (
@@ -146,7 +157,8 @@ create or replace function public._filtered_stores(
 )
 returns table (
   id bigint, external_id text, name text, city text, area text, address text,
-  opening_hours text, open_time time, close_time time, is_24h boolean, phone text,
+  opening_hours text, open_time time, close_time time, is_24h boolean,
+  is_tax_free boolean, google_maps_url text, google_place_id text, phone text,
   lat double precision, lng double precision, geom_m extensions.geometry,
   brand_id bigint, brand_name text, brand_name_ja text, brand_name_en text,
   category text, refund_method text, refund_provider text, fee_type text, fee_note text, website text,
@@ -160,10 +172,13 @@ as $$
   )
   select
     s.id, s.external_id, s.name, s.city, s.area, s.address,
-    s.opening_hours, s.open_time, s.close_time, s.is_24h, s.phone,
+    s.opening_hours, s.open_time, s.close_time, s.is_24h,
+    s.is_tax_free, s.google_maps_url, s.google_place_id, s.phone,
     s.lat, s.lng, s.geom::extensions.geometry,
     b.id, b.name, b.name_ja, b.name_en,
-    b.category, b.refund_method, b.refund_provider, b.fee_type, b.fee_note, b.website,
+    b.category, b.refund_method,
+    case when s.is_tax_free then coalesce(s.refund_provider, b.refund_provider) else null end as refund_provider,
+    b.fee_type, b.fee_note, b.website,
     b.logo_url, b.coupon,
     (b.coupon is not null and b.coupon <> '{}'::jsonb
       and coalesce(nullif(b.coupon->>'expires', ''), '9999-12-31') >= to_char(now() at time zone 'Asia/Tokyo', 'YYYY-MM-DD')) as has_coupon
@@ -176,7 +191,8 @@ as $$
     and (p_area is null or p_area = '' or s.area = p_area)
     and (p_categories is null or cardinality(p_categories) = 0 or b.category = any(p_categories))
     and (p_brand is null or p_brand = '' or b.name = p_brand)
-    and (p_refund_providers is null or cardinality(p_refund_providers) = 0 or b.refund_provider = any(p_refund_providers))
+    and (p_refund_providers is null or cardinality(p_refund_providers) = 0
+         or (s.is_tax_free and coalesce(s.refund_provider, b.refund_provider) = any(p_refund_providers)))
     and (
       p_hours is null or p_hours = 'all'
       or (p_hours = '24h' and s.is_24h)
@@ -245,7 +261,8 @@ create or replace function public.search_stores_in_bbox(
 )
 returns table (
   id bigint, external_id text, name text, city text, area text, address text,
-  opening_hours text, open_time time, close_time time, is_24h boolean, phone text,
+  opening_hours text, open_time time, close_time time, is_24h boolean,
+  is_tax_free boolean, google_maps_url text, google_place_id text, phone text,
   lat double precision, lng double precision,
   brand_id bigint, brand_name text, brand_name_ja text, brand_name_en text,
   category text, refund_method text, refund_provider text, fee_type text, fee_note text, website text,
@@ -257,7 +274,8 @@ set search_path = ''
 as $$
   select
     f.id, f.external_id, f.name, f.city, f.area, f.address,
-    f.opening_hours, f.open_time, f.close_time, f.is_24h, f.phone,
+    f.opening_hours, f.open_time, f.close_time, f.is_24h,
+    f.is_tax_free, f.google_maps_url, f.google_place_id, f.phone,
     f.lat, f.lng,
     f.brand_id, f.brand_name, f.brand_name_ja, f.brand_name_en,
     f.category, f.refund_method, f.refund_provider, f.fee_type, f.fee_note, f.website,

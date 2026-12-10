@@ -67,8 +67,132 @@ export function escapeHtml(s) {
 }
 
 export function googleMapsUrl(store) {
-  const q = encodeURIComponent(`${store.brand_name_ja || store.brand_name || ''} ${store.name} ${store.address || ''}`.trim());
-  return `https://www.google.com/maps/search/?api=1&query=${q}&query_place_id=&center=${store.lat},${store.lng}`;
+  if (store?.google_maps_url) return store.google_maps_url;
+  if (store?.google_place_id) {
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(store.name || '')}&query_place_id=${encodeURIComponent(store.google_place_id)}`;
+  }
+  return `https://www.google.com/maps/place/${store.lat},${store.lng}`;
+}
+
+const WEEKDAYS_BY_LANG = {
+  'zh-Hant': ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'],
+  ja: ['月曜日', '火曜日', '水曜日', '木曜日', '金曜日', '土曜日', '日曜日'],
+  en: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+};
+const CLOSED_BY_LANG = { 'zh-Hant': '休息', ja: '休業', en: 'Closed' };
+const OSM_DAYS = ['mo', 'tu', 'we', 'th', 'fr', 'sa', 'su'];
+
+function padTime(t) {
+  const m = String(t || '').trim().match(/^(\d{1,2}):(\d{2})/);
+  return m ? `${m[1].padStart(2, '0')}:${m[2]}` : null;
+}
+
+function normalizeTimeRange(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return null;
+  if (/^(off|closed|休息|公休|休業|定休日)$/i.test(s)) return 'CLOSED';
+  if (/^(24\/7|24\s*小時(?:營業)?|24時間(?:営業)?)$/i.test(s)) return '00:00 - 24:00';
+  const parts = s.split(/\s*,\s*/).map((seg) => {
+    const m = seg.match(/^(\d{1,2}:\d{2})\s*[-–~〜]\s*(\d{1,2}:\d{2})$/);
+    if (!m) return null;
+    const a = padTime(m[1]), b = padTime(m[2]);
+    return a && b ? `${a} - ${b}` : null;
+  });
+  return parts.every(Boolean) ? parts.join(', ') : null;
+}
+
+function expandOsmDays(spec) {
+  const out = new Set();
+  for (const token of spec.toLowerCase().split(/\s*,\s*/)) {
+    const range = token.match(/^(mo|tu|we|th|fr|sa|su)\s*-\s*(mo|tu|we|th|fr|sa|su)$/);
+    if (range) {
+      let i = OSM_DAYS.indexOf(range[1]);
+      const end = OSM_DAYS.indexOf(range[2]);
+      while (true) {
+        out.add(i);
+        if (i === end) break;
+        i = (i + 1) % 7;
+      }
+    } else {
+      const idx = OSM_DAYS.indexOf(token);
+      if (idx !== -1) out.add(idx);
+    }
+  }
+  return [...out];
+}
+
+function formatWeekSlots(slots, lang) {
+  const key = WEEKDAYS_BY_LANG[lang] ? lang : 'zh-Hant';
+  const labels = WEEKDAYS_BY_LANG[key];
+  const closed = CLOSED_BY_LANG[key];
+  const sep = key === 'en' ? ': ' : '：';
+  return labels.map((day, i) => `${day}${sep}${slots[i] === 'CLOSED' ? closed : slots[i]}`).join('; ');
+}
+
+/**
+ * 格式化營業時間為：
+ * 星期一：xx:xx - xx:xx; 星期二：xx:xx - xx:xx; ...; 星期日：xx:xx - xx:xx
+ */
+export function formatOpeningHours(store, lang = 'zh-Hant') {
+  const raw = String(store?.opening_hours || '').trim();
+
+  if (raw) {
+    if (/^(24\/7|24\s*小時(?:營業)?|24時間(?:営業)?)$/i.test(raw)) {
+      return formatWeekSlots(Array(7).fill('00:00 - 24:00'), lang);
+    }
+
+    // 已格式化之「星期一：...; 星期二：...」字串
+    const zhDays = WEEKDAYS_BY_LANG['zh-Hant'];
+    if (raw.includes('星期')) {
+      const slots = Array(7).fill(null);
+      let matched = 0;
+      for (const seg of raw.split(/\s*;\s*/)) {
+        const m = seg.match(/^(星期[一二三四五六日])[：:]\s*(.+)$/);
+        if (!m) continue;
+        const idx = zhDays.indexOf(m[1]);
+        if (idx === -1) continue;
+        const norm = normalizeTimeRange(m[2]);
+        slots[idx] = norm || m[2].trim();
+        matched++;
+      }
+      if (matched > 0) {
+        return formatWeekSlots(slots.map((v) => v || 'CLOSED'), lang);
+      }
+    }
+
+    // 單純時間範圍（無星期前綴），例如 "10:00-22:00" 或 "10:00 - 22:00"
+    const single = normalizeTimeRange(raw);
+    if (single && single !== 'CLOSED') {
+      return formatWeekSlots(Array(7).fill(single), lang);
+    }
+
+    // OSM opening_hours 格式，例如 "Mo-Fr 10:00-21:00; Sa 10:00-20:00; Su off"
+    const slots = Array(7).fill(null);
+    let parsedAny = false;
+    for (const seg of raw.split(/\s*;\s*/)) {
+      const s = seg.trim();
+      if (!s || /^PH\b/i.test(s)) continue;
+      const m = s.match(/^((?:mo|tu|we|th|fr|sa|su)(?:\s*[-,]\s*(?:mo|tu|we|th|fr|sa|su))*)\s+(.+)$/i);
+      if (!m) continue;
+      const days = expandOsmDays(m[1]);
+      const val = normalizeTimeRange(m[2]);
+      if (!days.length || !val) continue;
+      for (const d of days) slots[d] = val;
+      parsedAny = true;
+    }
+    if (parsedAny) {
+      return formatWeekSlots(slots.map((v) => v || 'CLOSED'), lang);
+    }
+  }
+
+  if (store?.is_24h) {
+    return formatWeekSlots(Array(7).fill('00:00 - 24:00'), lang);
+  }
+  const o = padTime(store?.open_time), c = padTime(store?.close_time);
+  if (o && c) {
+    return formatWeekSlots(Array(7).fill(`${o} - ${c}`), lang);
+  }
+  return raw || '—';
 }
 
 export function googleMapsDirectionsUrl(store) {

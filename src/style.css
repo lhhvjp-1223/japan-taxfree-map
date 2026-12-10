@@ -139,19 +139,10 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
 .foot a { color: var(--muted); }
 
 /* ============================ Ads ============================ */
-.ad-slot { margin: 16px 0 4px; position: relative; }
-.ad-slot:empty { display: none; }
+.ad-slot { margin: 16px 0 4px; position: relative; min-height: 0; }
+.ad-slot:empty, .ad-slot[hidden] { display: none !important; }
 .ad-label { position: absolute; top: -14px; right: 0; font-size: 10px; color: #9ca3af; }
-.aff-card { display: grid; gap: 3px; padding: 12px 14px; border-radius: var(--radius); text-decoration: none; color: var(--ink);
-  background: linear-gradient(135deg, #f0f9ff, #fdf4ff); border: 1px solid #e0e7ff; font-size: 13px; }
-.aff-card:hover { border-color: #c7d2fe; }
-.aff-tag { font-size: 10.5px; color: #6366f1; font-weight: 600; letter-spacing: .03em; }
-.aff-card strong { font-size: 14px; }
-.aff-cta { color: #4f46e5; font-weight: 600; font-size: 12.5px; margin-top: 2px; }
-.ad-slot.banner { position: absolute; left: 10px; right: 10px; bottom: 26px; margin: 0; z-index: 3; }
-.ad-slot.banner .aff-wrap { position: relative; }
-.ad-slot.banner .aff-card { grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; padding: 8px 32px 8px 12px; box-shadow: var(--shadow); background: #fff; }
-.ad-slot.banner .aff-card .muted { display: none; }
+.ad-slot.banner { position: absolute; left: 10px; right: 10px; bottom: 26px; margin: 0; z-index: 3; background: #fff; border-radius: var(--radius); box-shadow: var(--shadow); padding: 4px 32px 4px 8px; }
 .ad-close { position: absolute; top: 50%; right: 6px; transform: translateY(-50%); width: 24px; height: 24px;
   border: 0; border-radius: 50%; background: #f3f4f6; color: var(--muted); font-size: 11px; cursor: pointer; display: grid; place-items: center; z-index: 2; }
 .ad-close:hover { background: #e5e7eb; color: var(--ink); }

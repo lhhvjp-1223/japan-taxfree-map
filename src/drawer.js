@@ -2,11 +2,11 @@
 //  商店詳情抽屜、QR Code 預覽、Modal、Google Form 預填回報
 // =============================================================================
 import QRCode from 'qrcode';
-import { CONFIG, CATEGORY_MAP } from './config.js';
+import { CONFIG, CATEGORY_MAP, REFUND_PROVIDER_MAP } from './config.js';
 import {
-  escapeHtml as h, isOpenAt, jstNow, googleMapsUrl, googleMapsDirectionsUrl, copyText, toast,
+  escapeHtml as h, isOpenAt, jstNow, googleMapsUrl, googleMapsDirectionsUrl, formatOpeningHours, copyText, toast,
 } from './utils.js';
-import { t, brandDisplayName, storeDisplayName, placeDisplayName } from './i18n.js';
+import { t, getLang, brandDisplayName, storeDisplayName, placeDisplayName } from './i18n.js';
 import { renderAd } from './ads.js';
 
 // ---------------------------------------------------------------------------
@@ -144,8 +144,10 @@ export function openDrawer(store) {
   currentStore = store;
   const cat = CATEGORY_MAP[store.category] || CATEGORY_MAP.other;
   const catLabel = t(`cat_${cat.id}`);
-  const provLabel = t(`prov_${store.refund_provider || 'other'}`);
-  const methLabel = store.refund_method ? t(`meth_${store.refund_method}`) : '—';
+  const showTaxFree = Boolean(store.is_tax_free && store.refund_provider);
+  const provLabel = showTaxFree
+    ? (REFUND_PROVIDER_MAP[store.refund_provider] ? t(`prov_${store.refund_provider}`) : store.refund_provider)
+    : '';
   const bName = brandDisplayName(store);
 
   drawerBody.innerHTML = `
@@ -165,16 +167,16 @@ export function openDrawer(store) {
     <h3 class="d-sec">${h(t('couponSec'))}</h3>
     ${couponBlock(store)}
 
+    ${showTaxFree ? `
     <h3 class="d-sec">${h(t('taxFreeSec'))}</h3>
     <dl class="d-grid">
-      <dt>${h(t('refundProvider'))}</dt><dd>${h(provLabel)}</dd>
-      <dt>${h(t('refundMethod'))}</dt><dd>${h(methLabel)}</dd>
-      <dt>${h(t('threshold'))}</dt><dd>${h(t('thresholdDesc'))}</dd>
+      <dt>${h(t('refundProvider'))}</dt><dd><span class="pill ok">${h(provLabel)}</span></dd>
     </dl>
+    ` : ''}
 
     <h3 class="d-sec">${h(t('storeInfoSec'))}</h3>
     <dl class="d-grid">
-      <dt>${h(t('openingHours'))}</dt><dd>${h(store.opening_hours || '—')} ${hoursBadge(store)}</dd>
+      <dt>${h(t('openingHours'))}</dt><dd>${h(formatOpeningHours(store, getLang()))} ${hoursBadge(store)}</dd>
       <dt>${h(t('address'))}</dt><dd>${h(store.address || '—')} <button class="mini" data-act="copy-addr">${h(t('copy'))}</button></dd>
       <dt>${h(t('region'))}</dt><dd>${h(placeDisplayName(store.city || ''))}${store.area ? ` · ${h(placeDisplayName(store.area))}` : ''}</dd>
       ${store.phone ? `<dt>${h(t('phone'))}</dt><dd><a href="tel:${h(store.phone)}">${h(store.phone)}</a></dd>` : ''}

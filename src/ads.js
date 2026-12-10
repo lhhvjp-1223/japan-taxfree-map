@@ -1,14 +1,21 @@
 // =============================================================================
 //  廣告版位：
 //  1) Web 瀏覽器：Google AdSense（設定 VITE_ADSENSE_CLIENT + VITE_ADSENSE_SLOT_*）
-//     未設定 AdSense 時不顯示任何贊助卡片
-//  2) 原生 App WebView（Capacitor / Flutter / RN）：AdMob Bridge（window.AdMobBridge）
+//     未設定時隱藏版位，不顯示任何假贊助卡片
+//  2) 原生 App WebView（@capacitor-community/admob / window.AdMobBridge）：
+//     設定 VITE_ADMOB_APP_ID / VITE_ADMOB_BANNER_ID / VITE_ADMOB_INTERSTITIAL_ID / VITE_ADMOB_INTERSTITIAL_EVERY
 // =============================================================================
 import { CONFIG } from './config.js';
 import { escapeHtml } from './utils.js';
 
 let adsenseLoaded = false;
+let admobInitialized = false;
+let admobBannerShown = false;
 let storeViewCount = 0;
+
+function getAdMobBridge() {
+  return window.AdMobBridge || window.Capacitor?.Plugins?.AdMob || null;
+}
 
 function loadAdsense() {
   if (adsenseLoaded || !CONFIG.adsenseClient) return;
@@ -20,10 +27,43 @@ function loadAdsense() {
   document.head.appendChild(s);
 }
 
+export async function initAdMob() {
+  if (admobInitialized) return;
+  const bridge = getAdMobBridge();
+  const { appId, bannerId, interstitialId } = CONFIG.admob;
+  if (!bridge || (!appId && !bannerId && !interstitialId)) return;
+  admobInitialized = true;
+
+  try {
+    if (typeof bridge.initialize === 'function') {
+      await bridge.initialize(appId ? { appId } : {});
+    }
+    if (bannerId && typeof bridge.showBanner === 'function' && !admobBannerShown) {
+      admobBannerShown = true;
+      await bridge.showBanner({ adId: bannerId, position: 'BOTTOM_CENTER' });
+    }
+    if (interstitialId && typeof bridge.prepareInterstitial === 'function') {
+      await bridge.prepareInterstitial({ adId: interstitialId });
+    }
+  } catch (e) {
+    console.warn('[admob init]', e);
+  }
+}
+
 /** 渲染單一版位；slot = sidebar | drawer | banner */
 export function renderAd(el) {
   if (!el) return;
   const slot = el.dataset.ad;
+  const bridge = getAdMobBridge();
+
+  // 原生 WebView 內若有 AdMob Banner，交由原生層顯示並隱藏 Web banner 版位避免重疊
+  if (bridge && slot === 'banner' && CONFIG.admob.bannerId) {
+    initAdMob();
+    el.innerHTML = '';
+    el.hidden = true;
+    return;
+  }
+
   const adSlotId = CONFIG.adsenseSlots[slot];
   if (CONFIG.adsenseClient) loadAdsense();
 
@@ -42,23 +82,34 @@ export function renderAd(el) {
     });
   } else {
     el.innerHTML = '';
+    el.hidden = true;
   }
 }
 
 export function renderAllAds(root = document) {
+  initAdMob();
   root.querySelectorAll('.ad-slot[data-ad]').forEach(renderAd);
 }
 
 /**
  * 若將本 Web App 封裝為 iOS/Android App（Capacitor / WebView），
- * 可由原生層注入 window.AdMobBridge 來顯示 AdMob 橫幅與插頁廣告。
+ * 可由原生層注入 @capacitor-community/admob 或 window.AdMobBridge 顯示插頁廣告。
  */
-export function notifyAdMobStoreView() {
-  if (!CONFIG.admobInterstitialEvery) return;
+export async function notifyAdMobStoreView() {
+  const { interstitialEvery, interstitialId } = CONFIG.admob;
+  if (!interstitialEvery) return;
   storeViewCount += 1;
-  if (storeViewCount % CONFIG.admobInterstitialEvery !== 0) return;
-  const bridge = window.AdMobBridge || window.Capacitor?.Plugins?.AdMob;
-  if (typeof bridge?.showInterstitial === 'function') {
-    try { bridge.showInterstitial(); } catch (e) { console.warn('[admob]', e); }
+  if (storeViewCount % interstitialEvery !== 0) return;
+  const bridge = getAdMobBridge();
+  if (typeof bridge?.showInterstitial !== 'function') return;
+
+  try {
+    await initAdMob();
+    await bridge.showInterstitial(interstitialId ? { adId: interstitialId } : undefined);
+    if (interstitialId && typeof bridge.prepareInterstitial === 'function') {
+      await bridge.prepareInterstitial({ adId: interstitialId });
+    }
+  } catch (e) {
+    console.warn('[admob interstitial]', e);
   }
 }

@@ -25,14 +25,19 @@ export const CONFIG = {
     entryIssue: env.VITE_GF_ENTRY_ISSUE || '',
   },
 
-  // ---- 廣告（Web：Google AdSense；App WebView 封裝：AdMob Bridge）----
+  // ---- 廣告（Web：Google AdSense；App WebView 封裝：AdMob Bridge / Capacitor AdMob）----
   adsenseClient: env.VITE_ADSENSE_CLIENT || '', // ca-pub-XXXXXXXXXXXXXXXX
   adsenseSlots: {
     sidebar: env.VITE_ADSENSE_SLOT_SIDEBAR || '',
     drawer: env.VITE_ADSENSE_SLOT_DRAWER || '',
     banner: env.VITE_ADSENSE_SLOT_BANNER || '',
   },
-  admobInterstitialEvery: Number(env.VITE_ADMOB_INTERSTITIAL_EVERY || 0), // 0 = 停用；例如設 5 代表每查看 5 間店觸發一次插頁廣告（僅在原生 App WebView 內生效）
+  admob: {
+    appId: env.VITE_ADMOB_APP_ID || '',
+    bannerId: env.VITE_ADMOB_BANNER_ID || '',
+    interstitialId: env.VITE_ADMOB_INTERSTITIAL_ID || '',
+    interstitialEvery: Number(env.VITE_ADMOB_INTERSTITIAL_EVERY || 0), // 0 = 停用；例如設 5 代表每查看 5 間店觸發一次插頁廣告（僅在原生 App WebView 內生效）
+  },
 
   // ---- 效能參數 ----
   aggregateBelowZoom: 11, // zoom < 11 使用 ST_SnapToGrid 聚合統計

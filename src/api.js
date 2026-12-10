@@ -38,12 +38,15 @@ function rpcFilterParams(f) {
 // ---------------------------------------------------------------------------
 function flattenDemo(s, today) {
   const b = s.brand;
+  const isTaxFree = Boolean(s.is_tax_free);
   return {
     id: s.id, external_id: s.external_id, name: s.name, city: s.city, area: s.area, address: s.address,
     opening_hours: s.opening_hours, open_time: s.open_time, close_time: s.close_time, is_24h: s.is_24h, phone: s.phone,
-    lat: s.lat, lng: s.lng,
+    lat: s.lat, lng: s.lng, is_tax_free: isTaxFree,
+    google_maps_url: s.google_maps_url || null, google_place_id: s.google_place_id || null,
     brand_id: b.id, brand_name: b.name, brand_name_ja: b.name_ja, brand_name_en: b.name_en,
-    category: b.category, refund_method: b.refund_method, refund_provider: b.refund_provider || 'other', fee_type: b.fee_type, fee_note: b.fee_note || null,
+    category: b.category, refund_provider: isTaxFree ? (s.refund_provider || b.refund_provider || 'other') : null,
+    fee_type: b.fee_type, fee_note: b.fee_note || null,
     website: b.website || null, logo_url: null, coupon: b.coupon, has_coupon: hasValidCoupon(b.coupon, today),
   };
 }
@@ -60,7 +63,8 @@ function demoFilter(bbox, f) {
     const b = raw.brand;
     if (f.categories?.length && !f.categories.includes(b.category)) continue;
     if (f.brand && b.name !== f.brand) continue;
-    if (f.refundProviders?.length && !f.refundProviders.includes(b.refund_provider || 'other')) continue;
+    const effProvider = raw.is_tax_free ? (raw.refund_provider || b.refund_provider || 'other') : null;
+    if (f.refundProviders?.length && (!raw.is_tax_free || !f.refundProviders.includes(effProvider))) continue;
     if (f.hours === '24h' && !raw.is_24h) continue;
     if (/^\d{2}:\d{2}$/.test(f.hours) && !closesAtOrAfter(raw, f.hours)) continue;
     if (f.couponOnly && !hasValidCoupon(b.coupon, date)) continue;
@@ -171,16 +175,19 @@ export async function getBrandOptions() {
 /** 單一店家（分享連結 ?store=ID 使用） */
 export async function getStore(id) {
   if (HAS_SUPABASE) {
-    const sel = 'id,external_id,name,city,area,address,opening_hours,open_time,close_time,is_24h,phone,lat,lng,brand:brands(*)';
+    const sel = 'id,external_id,name,city,area,address,opening_hours,open_time,close_time,is_24h,is_tax_free,refund_provider,google_maps_url,google_place_id,phone,lat,lng,brand:brands(*)';
     const res = await fetch(`${CONFIG.supabaseUrl}/rest/v1/stores?id=eq.${encodeURIComponent(id)}&select=${sel}`, { headers: headers() });
     if (!res.ok) return null;
     const [s] = await res.json();
     if (!s) return null;
     const b = s.brand || {};
     const { date } = jstNow();
+    const isTaxFree = Boolean(s.is_tax_free);
     return {
-      ...s, brand: undefined, brand_id: b.id, brand_name: b.name, brand_name_ja: b.name_ja, brand_name_en: b.name_en,
-      category: b.category, refund_method: b.refund_method, refund_provider: b.refund_provider || 'other', fee_type: b.fee_type, fee_note: b.fee_note,
+      ...s, brand: undefined, is_tax_free: isTaxFree,
+      brand_id: b.id, brand_name: b.name, brand_name_ja: b.name_ja, brand_name_en: b.name_en,
+      category: b.category, refund_provider: isTaxFree ? (s.refund_provider || b.refund_provider || null) : null,
+      fee_type: b.fee_type, fee_note: b.fee_note,
       website: b.website, logo_url: b.logo_url, coupon: b.coupon, has_coupon: hasValidCoupon(b.coupon, date),
     };
   }
