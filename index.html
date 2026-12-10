@@ -53,6 +53,15 @@
         </section>
 
         <section class="field">
+          <label for="taxFreeSelect" data-i18n="taxFreeLabel">退稅狀態</label>
+          <select id="taxFreeSelect">
+            <option value="all">全部店家</option>
+            <option value="yes">有退稅</option>
+            <option value="no">沒有（未確定）退稅</option>
+          </select>
+        </section>
+
+        <section class="field">
           <label><span data-i18n="providerLabel">退稅平台／服務商</span> <small data-i18n="multiHint">（可複選）</small></label>
           <div class="chips" id="providerChips"></div>
         </section>

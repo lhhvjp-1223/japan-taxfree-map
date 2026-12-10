@@ -63,10 +63,12 @@ export function createMap(container) {
   map.touchZoomRotate.disableRotation();
 
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
-  map.addControl(new maplibregl.GeolocateControl({
+  const geolocate = new maplibregl.GeolocateControl({
     positionOptions: { enableHighAccuracy: true },
     trackUserLocation: true,
-  }), 'top-right');
+  });
+  geolocate.on('error', () => toast(t('geoError')));
+  map.addControl(geolocate, 'top-right');
   map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
 
   // R2 / PMTiles 無法讀取時（CORS、網址錯誤）自動退回公開樣式

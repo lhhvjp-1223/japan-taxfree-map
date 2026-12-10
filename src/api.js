@@ -26,6 +26,7 @@ function rpcFilterParams(f) {
     p_categories: f.categories?.length ? f.categories : null,
     p_brand: f.brand || null,
     p_refund_providers: f.refundProviders?.length ? f.refundProviders : null,
+    p_tax_free: f.taxFree || 'all',
     p_hours: f.hours || 'all',
     p_coupon_only: !!f.couponOnly,
     p_keywords: f.keywords?.length ? f.keywords : null,
@@ -65,6 +66,8 @@ function demoFilter(bbox, f) {
     if (f.brand && b.name !== f.brand) continue;
     const effProvider = raw.is_tax_free ? (raw.refund_provider || b.refund_provider || 'other') : null;
     if (f.refundProviders?.length && (!raw.is_tax_free || !f.refundProviders.includes(effProvider))) continue;
+    if (f.taxFree === 'yes' && !raw.is_tax_free) continue;
+    if (f.taxFree === 'no' && raw.is_tax_free) continue;
     if (f.hours === '24h' && !raw.is_24h) continue;
     if (/^\d{2}:\d{2}$/.test(f.hours) && !closesAtOrAfter(raw, f.hours)) continue;
     if (f.couponOnly && !hasValidCoupon(b.coupon, date)) continue;

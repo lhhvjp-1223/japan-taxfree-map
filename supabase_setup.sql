@@ -140,6 +140,7 @@ drop function if exists public._filtered_stores(double precision, double precisi
 drop function if exists public._filtered_stores(double precision, double precision, double precision, double precision, text, text, text[], text, text, boolean, text[], time, text[]);
 drop function if exists public._filtered_stores(double precision, double precision, double precision, double precision, text, text, text[], text, boolean, text[], time, text[]);
 drop function if exists public._filtered_stores(double precision, double precision, double precision, double precision, text, text, text[], text, boolean, text[], time, text[], text);
+drop function if exists public._filtered_stores(double precision, double precision, double precision, double precision, text, text, text[], text, boolean, text[], time, text[], text, text);
 create or replace function public._filtered_stores(
   p_min_lng          double precision,
   p_min_lat          double precision,
@@ -153,7 +154,8 @@ create or replace function public._filtered_stores(
   p_keywords         text[]   default null,
   p_now              time     default null,
   p_refund_providers text[]   default null,
-  p_brand            text     default null
+  p_brand            text     default null,
+  p_tax_free         text     default 'all'
 )
 returns table (
   id bigint, external_id text, name text, city text, area text, address text,
@@ -193,6 +195,11 @@ as $$
     and (p_brand is null or p_brand = '' or b.name = p_brand)
     and (p_refund_providers is null or cardinality(p_refund_providers) = 0
          or (s.is_tax_free and coalesce(s.refund_provider, b.refund_provider) = any(p_refund_providers)))
+    and (
+      p_tax_free is null or p_tax_free = '' or p_tax_free = 'all'
+      or (p_tax_free in ('yes', 'true') and s.is_tax_free = true)
+      or (p_tax_free in ('no', 'false') and s.is_tax_free = false)
+    )
     and (
       p_hours is null or p_hours = 'all'
       or (p_hours = '24h' and s.is_24h)
@@ -243,6 +250,7 @@ drop function if exists public.search_stores_in_bbox(double precision, double pr
 drop function if exists public.search_stores_in_bbox(double precision, double precision, double precision, double precision, text, text, text[], text, text, boolean, text[], time, int, text[]);
 drop function if exists public.search_stores_in_bbox(double precision, double precision, double precision, double precision, text, text, text[], text, boolean, text[], time, int, text[]);
 drop function if exists public.search_stores_in_bbox(double precision, double precision, double precision, double precision, text, text, text[], text, boolean, text[], time, int, text[], text);
+drop function if exists public.search_stores_in_bbox(double precision, double precision, double precision, double precision, text, text, text[], text, boolean, text[], time, int, text[], text, text);
 create or replace function public.search_stores_in_bbox(
   min_lng            double precision,
   min_lat            double precision,
@@ -257,7 +265,8 @@ create or replace function public.search_stores_in_bbox(
   p_now              time     default null,
   p_limit            int      default 500,
   p_refund_providers text[]   default null,
-  p_brand            text     default null
+  p_brand            text     default null,
+  p_tax_free         text     default 'all'
 )
 returns table (
   id bigint, external_id text, name text, city text, area text, address text,
@@ -283,7 +292,7 @@ as $$
     count(*) over () as total_count
   from public._filtered_stores(
     min_lng, min_lat, max_lng, max_lat,
-    p_city, p_area, p_categories, p_hours, p_coupon_only, p_keywords, p_now, p_refund_providers, p_brand
+    p_city, p_area, p_categories, p_hours, p_coupon_only, p_keywords, p_now, p_refund_providers, p_brand, p_tax_free
   ) f
   -- 優先顯示距離畫面中心較近者（KNN，使用 GIST 索引）
   order by f.geom_m operator(extensions.<->)
@@ -301,6 +310,7 @@ drop function if exists public.store_grid_clusters(double precision, double prec
 drop function if exists public.store_grid_clusters(double precision, double precision, double precision, double precision, double precision, text, text, text[], text, text, boolean, text[], time, text[]);
 drop function if exists public.store_grid_clusters(double precision, double precision, double precision, double precision, double precision, text, text, text[], text, boolean, text[], time, text[]);
 drop function if exists public.store_grid_clusters(double precision, double precision, double precision, double precision, double precision, text, text, text[], text, boolean, text[], time, text[], text);
+drop function if exists public.store_grid_clusters(double precision, double precision, double precision, double precision, double precision, text, text, text[], text, boolean, text[], time, text[], text, text);
 create or replace function public.store_grid_clusters(
   min_lng            double precision,
   min_lat            double precision,
@@ -315,7 +325,8 @@ create or replace function public.store_grid_clusters(
   p_keywords         text[]   default null,
   p_now              time     default null,
   p_refund_providers text[]   default null,
-  p_brand            text     default null
+  p_brand            text     default null,
+  p_tax_free         text     default 'all'
 )
 returns table (
   cell_id       text,
@@ -339,7 +350,7 @@ as $$
       extensions.st_snaptogrid(fs.geom_m, params.g) as cell
     from public._filtered_stores(
       min_lng, min_lat, max_lng, max_lat,
-      p_city, p_area, p_categories, p_hours, p_coupon_only, p_keywords, p_now, p_refund_providers, p_brand
+      p_city, p_area, p_categories, p_hours, p_coupon_only, p_keywords, p_now, p_refund_providers, p_brand, p_tax_free
     ) fs
     cross join params
   )

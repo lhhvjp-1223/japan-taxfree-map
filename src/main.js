@@ -25,6 +25,7 @@ const state = {
     city: params.get('city') || '',
     area: params.get('area') || '',
     brand: params.get('brand') || '',
+    taxFree: /^(all|yes|no)$/.test(params.get('taxfree') || '') ? params.get('taxfree') : 'all',
     categories: (params.get('cat') || '').split(',').filter((c) => CATEGORY_MAP[c]),
     refundProviders: (params.get('provider') || '').split(',').filter((p) => REFUND_PROVIDER_MAP[p]),
     hours: /^(all|24h|\d{2}:\d{2})$/.test(params.get('hours') || '') ? params.get('hours') : 'all',
@@ -52,6 +53,7 @@ function syncUrl() {
   if (f.city) p.set('city', f.city);
   if (f.area) p.set('area', f.area);
   if (f.brand) p.set('brand', f.brand);
+  if (f.taxFree !== 'all') p.set('taxfree', f.taxFree);
   if (f.categories.length) p.set('cat', f.categories.join(','));
   if (f.refundProviders.length) p.set('provider', f.refundProviders.join(','));
   if (f.hours !== 'all') p.set('hours', f.hours);
@@ -274,7 +276,7 @@ function onFiltersChanged() {
 
 function updateResetVisibility() {
   const f = state.filters;
-  const active = f.city || f.area || f.brand || f.categories.length || f.refundProviders.length || f.hours !== 'all' || f.couponOnly || f.keywords.length;
+  const active = f.city || f.area || f.brand || f.taxFree !== 'all' || f.categories.length || f.refundProviders.length || f.hours !== 'all' || f.couponOnly || f.keywords.length;
   $('resetFilters').classList.toggle('attn', Boolean(active));
 }
 
@@ -322,6 +324,21 @@ $('areaSelect').addEventListener('change', () => {
 });
 $('brandSelect').addEventListener('change', (e) => {
   state.filters.brand = e.target.value;
+  onFiltersChanged();
+});
+
+function fillTaxFreeSelect() {
+  const sel = $('taxFreeSelect');
+  sel.innerHTML = [
+    `<option value="all">${h(t('allTaxFree'))}</option>`,
+    `<option value="yes">${h(t('taxFreeYes'))}</option>`,
+    `<option value="no">${h(t('taxFreeNo'))}</option>`,
+  ].join('');
+  sel.value = state.filters.taxFree;
+}
+
+$('taxFreeSelect').addEventListener('change', (e) => {
+  state.filters.taxFree = e.target.value;
   onFiltersChanged();
 });
 
@@ -389,7 +406,7 @@ $('keyword').addEventListener('keydown', (e) => { if (e.key === 'Enter') { onKey
 $('clearKeyword').addEventListener('click', () => { $('keyword').value = ''; onKeyword(); $('keyword').focus(); });
 
 $('resetFilters').addEventListener('click', () => {
-  Object.assign(state.filters, { city: '', area: '', brand: '', categories: [], refundProviders: [], hours: 'all', couponOnly: false, keywords: [] });
+  Object.assign(state.filters, { city: '', area: '', brand: '', taxFree: 'all', categories: [], refundProviders: [], hours: 'all', couponOnly: false, keywords: [] });
   syncControls();
   onFiltersChanged();
 });
@@ -397,6 +414,7 @@ $('resetFilters').addEventListener('click', () => {
 function syncControls() {
   const f = state.filters;
   $('keyword').value = f.keywords.join(' ');
+  $('taxFreeSelect').value = f.taxFree;
   $('hoursSelect').value = f.hours;
   $('couponOnly').checked = f.couponOnly;
   $('autoGmaps').checked = state.autoGmaps;
@@ -420,6 +438,7 @@ function applyI18n() {
   document.title = t('title');
   tickClock();
   renderLegend();
+  fillTaxFreeSelect();
   fillClosingHours();
   renderChips();
   fillCities();
