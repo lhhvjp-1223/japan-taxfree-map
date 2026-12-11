@@ -70,11 +70,14 @@ export function renderAd(el) {
 
   if (CONFIG.adsenseClient && adSlotId) {
     el.hidden = false;
+    const isBanner = slot === 'banner';
+    const insStyle = isBanner ? 'display:block;width:100%;height:50px' : 'display:block';
+    const responsive = isBanner ? 'false' : 'true';
     el.innerHTML = `<span class="ad-label">Ad</span>
-      ${slot === 'banner' ? '<button class="ad-close" type="button" aria-label="關閉廣告">✕</button>' : ''}
-      <ins class="adsbygoogle" style="display:block" data-ad-client="${escapeHtml(CONFIG.adsenseClient)}"
-        data-ad-slot="${escapeHtml(adSlotId)}" data-ad-format="${slot === 'banner' ? 'horizontal' : 'auto'}"
-        data-full-width-responsive="true"></ins>`;
+      ${isBanner ? '<button class="ad-close" type="button" aria-label="關閉廣告">✕</button>' : ''}
+      <ins class="adsbygoogle" style="${insStyle}" data-ad-client="${escapeHtml(CONFIG.adsenseClient)}"
+        data-ad-slot="${escapeHtml(adSlotId)}" data-ad-format="${isBanner ? 'horizontal' : 'auto'}"
+        data-full-width-responsive="${responsive}"></ins>`;
     try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) { console.warn('[adsense]', e); }
     el.querySelector('.ad-close')?.addEventListener('click', (e) => {
       e.preventDefault();
