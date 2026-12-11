@@ -26,11 +26,11 @@ export const CONFIG = {
   },
 
   // ---- 廣告（Web：Google AdSense；App WebView 封裝：AdMob Bridge / Capacitor AdMob）----
-  adsenseClient: env.VITE_ADSENSE_CLIENT || '', // ca-pub-XXXXXXXXXXXXXXXX
+  adsenseClient: env.VITE_ADSENSE_CLIENT || 'ca-pub-7783257056268710', // ca-pub-XXXXXXXXXXXXXXXX
   adsenseSlots: {
-    sidebar: env.VITE_ADSENSE_SLOT_SIDEBAR || '',
-    drawer: env.VITE_ADSENSE_SLOT_DRAWER || '',
-    banner: env.VITE_ADSENSE_SLOT_BANNER || '',
+    sidebar: env.VITE_ADSENSE_SLOT_SIDEBAR || '1945437092',
+    drawer: env.VITE_ADSENSE_SLOT_DRAWER || '6868084570',
+    banner: env.VITE_ADSENSE_SLOT_BANNER || '1308636138',
   },
   admob: {
     appId: env.VITE_ADMOB_APP_ID || '',

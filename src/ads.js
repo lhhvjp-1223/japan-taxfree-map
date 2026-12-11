@@ -20,6 +20,7 @@ function getAdMobBridge() {
 function loadAdsense() {
   if (adsenseLoaded || !CONFIG.adsenseClient) return;
   adsenseLoaded = true;
+  if (document.querySelector('script[src*="adsbygoogle.js"]')) return;
   const s = document.createElement('script');
   s.async = true;
   s.crossOrigin = 'anonymous';
