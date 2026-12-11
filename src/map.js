@@ -150,7 +150,7 @@ export function addStoreLayers(map, data = {}) {
   map.addLayer({
     id: 'store-point', type: 'circle', source: 'stores', filter: ['!', ['has', 'point_count']],
     paint: {
-      'circle-color': categoryColor('category'),
+      'circle-color': ['case', ['==', ['get', 'is_tax_free'], false], '#111827', categoryColor('category')],
       'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 5, 16, 8.5],
       'circle-stroke-width': 2,
       'circle-stroke-color': '#ffffff',
@@ -194,7 +194,7 @@ export function storesToGeoJSON(stores) {
     features: stores.map((s) => ({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [s.lng, s.lat] },
-      properties: { id: s.id, name: storeDisplayName(s), category: s.category || 'other', has_coupon: !!s.has_coupon },
+      properties: { id: s.id, name: storeDisplayName(s), category: s.category || 'other', has_coupon: !!s.has_coupon, is_tax_free: !!s.is_tax_free },
     })),
   };
 }

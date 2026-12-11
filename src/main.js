@@ -22,8 +22,6 @@ if (params.get('lang')) setLang(params.get('lang'));
 
 const state = {
   filters: {
-    city: params.get('city') || '',
-    area: params.get('area') || '',
     brand: params.get('brand') || '',
     taxFree: /^(all|yes|no)$/.test(params.get('taxfree') || '') ? params.get('taxfree') : 'all',
     categories: (params.get('cat') || '').split(',').filter((c) => CATEGORY_MAP[c]),
@@ -50,8 +48,6 @@ const filterKey = () => JSON.stringify(state.filters);
 function syncUrl() {
   const p = new URLSearchParams();
   const f = state.filters;
-  if (f.city) p.set('city', f.city);
-  if (f.area) p.set('area', f.area);
   if (f.brand) p.set('brand', f.brand);
   if (f.taxFree !== 'all') p.set('taxfree', f.taxFree);
   if (f.categories.length) p.set('cat', f.categories.join(','));
@@ -243,7 +239,7 @@ function renderList() {
     const cat = CATEGORY_MAP[st.category] || CATEGORY_MAP.other;
     const open = isOpenAt(st, now);
     return `<li class="store-row${st.id === state.selectedId ? ' active' : ''}" data-id="${st.id}">
-      <i class="dot" style="background:${cat.color}"></i>
+      <i class="dot" style="background:${st.is_tax_free ? cat.color : '#111827'}"></i>
       <div class="sr-main">
         <div class="sr-name">${h(storeDisplayName(st))}</div>
         <div class="sr-meta">${h(t(`cat_${cat.id}`))} · ${h(placeDisplayName(st.area || st.city || ''))}${open === true ? ` · <span class="ok-t">${h(t('openNow'))}</span>` : open === false ? ` · <span class="bad-t">${h(t('closedNow'))}</span>` : ''}</div>
@@ -261,7 +257,10 @@ $('storeList').addEventListener('click', (e) => {
     return;
   }
   const cityRow = e.target.closest('.city-row');
-  if (cityRow) { $('citySelect').value = cityRow.dataset.city; onCityChange(); }
+  if (cityRow) {
+    const city = state.cities.find((c) => c.name === cityRow.dataset.city);
+    if (city) map.flyTo({ center: city.center, zoom: city.zoom || 12, speed: 1.6 });
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -276,25 +275,8 @@ function onFiltersChanged() {
 
 function updateResetVisibility() {
   const f = state.filters;
-  const active = f.city || f.area || f.brand || f.taxFree !== 'all' || f.categories.length || f.refundProviders.length || f.hours !== 'all' || f.couponOnly || f.keywords.length;
+  const active = f.brand || f.taxFree !== 'all' || f.categories.length || f.refundProviders.length || f.hours !== 'all' || f.couponOnly || f.keywords.length;
   $('resetFilters').classList.toggle('attn', Boolean(active));
-}
-
-function fillCities() {
-  const sel = $('citySelect');
-  sel.innerHTML = `<option value="">${h(t('allCities'))}</option>`
-    + state.cities.map((c) => `<option value="${h(c.name)}">${h(placeDisplayName(c.name))}${c.count ? ` (${c.count})` : ''}</option>`).join('');
-  sel.value = state.filters.city;
-  fillAreas();
-}
-
-function fillAreas() {
-  const sel = $('areaSelect');
-  const city = state.cities.find((c) => c.name === state.filters.city);
-  sel.disabled = !city;
-  sel.innerHTML = `<option value="">${h(t('allAreas'))}</option>`
-    + (city?.areas || []).map((a) => `<option value="${h(a.name)}">${h(placeDisplayName(a.name))}${a.count ? ` (${a.count})` : ''}</option>`).join('');
-  sel.value = state.filters.area;
 }
 
 function fillBrands() {
@@ -304,24 +286,6 @@ function fillBrands() {
   sel.value = state.filters.brand;
 }
 
-function onCityChange() {
-  state.filters.city = $('citySelect').value;
-  state.filters.area = '';
-  fillAreas();
-  const city = state.cities.find((c) => c.name === state.filters.city);
-  if (city) map.flyTo({ center: city.center, zoom: city.zoom || 12, speed: 1.6 });
-  onFiltersChanged();
-}
-
-$('citySelect').addEventListener('change', onCityChange);
-$('areaSelect').addEventListener('change', () => {
-  state.filters.area = $('areaSelect').value;
-  const city = state.cities.find((c) => c.name === state.filters.city);
-  const area = city?.areas.find((a) => a.name === state.filters.area);
-  if (area) map.flyTo({ center: area.center, zoom: 15, speed: 1.6 });
-  else if (city) map.flyTo({ center: city.center, zoom: city.zoom || 12 });
-  onFiltersChanged();
-});
 $('brandSelect').addEventListener('change', (e) => {
   state.filters.brand = e.target.value;
   onFiltersChanged();
@@ -406,7 +370,7 @@ $('keyword').addEventListener('keydown', (e) => { if (e.key === 'Enter') { onKey
 $('clearKeyword').addEventListener('click', () => { $('keyword').value = ''; onKeyword(); $('keyword').focus(); });
 
 $('resetFilters').addEventListener('click', () => {
-  Object.assign(state.filters, { city: '', area: '', brand: '', taxFree: 'all', categories: [], refundProviders: [], hours: 'all', couponOnly: false, keywords: [] });
+  Object.assign(state.filters, { brand: '', taxFree: 'all', categories: [], refundProviders: [], hours: 'all', couponOnly: false, keywords: [] });
   syncControls();
   onFiltersChanged();
 });
@@ -419,7 +383,6 @@ function syncControls() {
   $('couponOnly').checked = f.couponOnly;
   $('autoGmaps').checked = state.autoGmaps;
   renderChips();
-  fillCities();
   fillBrands();
   updateResetVisibility();
 }
@@ -441,7 +404,6 @@ function applyI18n() {
   fillTaxFreeSelect();
   fillClosingHours();
   renderChips();
-  fillCities();
   fillBrands();
   renderList();
   if (state.mode === 'stores' && state.storesById.size) {
@@ -462,6 +424,7 @@ $('langSelect').addEventListener('change', (e) => {
 
 function renderLegend() {
   $('legendBody').innerHTML = CATEGORIES.map((c) => `<div><i style="background:${c.color}"></i>${h(t(`cat_${c.id}`))}</div>`).join('')
+    + `<div class="lg-coupon"><i style="background:#111827"></i>${h(t('legendUnverified'))}</div>`
     + `<div class="lg-coupon"><i class="ring"></i>${h(t('legendCoupon'))}</div>`;
 }
 $('legendToggle').addEventListener('click', () => {
@@ -496,8 +459,4 @@ $('closeSidebar').addEventListener('click', () => document.body.classList.remove
   state.cities = cities;
   state.brands = brands;
   syncControls();
-  if (!location.hash.includes('map=') && !params.get('store')) {
-    const city = state.cities.find((c) => c.name === state.filters.city);
-    if (city) map.jumpTo({ center: city.center, zoom: city.zoom || 12 });
-  }
 })();
