@@ -71,13 +71,26 @@ export function renderAd(el) {
   if (CONFIG.adsenseClient && adSlotId) {
     el.hidden = false;
     const isBanner = slot === 'banner';
-    const insStyle = isBanner ? 'display:block;width:100%;height:50px' : 'display:block';
-    const responsive = isBanner ? 'false' : 'true';
+    const insStyle = isBanner
+      ? 'display:inline-block;width:320px;max-width:100%;height:50px'
+      : 'display:block;max-width:100%';
     el.innerHTML = `<span class="ad-label">Ad</span>
       ${isBanner ? '<button class="ad-close" type="button" aria-label="關閉廣告">✕</button>' : ''}
       <ins class="adsbygoogle" style="${insStyle}" data-ad-client="${escapeHtml(CONFIG.adsenseClient)}"
         data-ad-slot="${escapeHtml(adSlotId)}" data-ad-format="${isBanner ? 'horizontal' : 'auto'}"
-        data-full-width-responsive="${responsive}"></ins>`;
+        data-full-width-responsive="false"></ins>`;
+    const ins = el.querySelector('ins.adsbygoogle');
+    const obs = new MutationObserver(() => {
+      if (ins?.getAttribute('data-ad-status') === 'unfilled') {
+        el.hidden = true;
+      }
+      if (isBanner && el.style.maxHeight) {
+        el.style.removeProperty('height');
+        el.style.removeProperty('max-height');
+      }
+    });
+    if (ins) obs.observe(ins, { attributes: true, attributeFilter: ['data-ad-status'] });
+    if (isBanner) obs.observe(el, { attributes: true, attributeFilter: ['style'] });
     try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) { console.warn('[adsense]', e); }
     el.querySelector('.ad-close')?.addEventListener('click', (e) => {
       e.preventDefault();
