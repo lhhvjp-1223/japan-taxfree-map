@@ -179,7 +179,7 @@ as $$
     s.lat, s.lng, s.geom::extensions.geometry,
     b.id, b.name, b.name_ja, b.name_en,
     b.category, b.refund_method,
-    case when s.is_tax_free then coalesce(s.refund_provider, b.refund_provider) else null end as refund_provider,
+    case when s.is_tax_free then s.refund_provider else null end as refund_provider,
     b.fee_type, b.fee_note, b.website,
     b.logo_url, b.coupon,
     (b.coupon is not null and b.coupon <> '{}'::jsonb
@@ -194,7 +194,7 @@ as $$
     and (p_categories is null or cardinality(p_categories) = 0 or b.category = any(p_categories))
     and (p_brand is null or p_brand = '' or b.name = p_brand)
     and (p_refund_providers is null or cardinality(p_refund_providers) = 0
-         or (s.is_tax_free and coalesce(s.refund_provider, b.refund_provider) = any(p_refund_providers)))
+         or (s.is_tax_free and s.refund_provider = any(p_refund_providers)))
     and (
       p_tax_free is null or p_tax_free = '' or p_tax_free = 'all'
       or (p_tax_free in ('yes', 'true') and s.is_tax_free = true)
