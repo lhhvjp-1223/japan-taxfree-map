@@ -4,7 +4,7 @@
 import QRCode from 'qrcode';
 import { CONFIG, CATEGORY_MAP, REFUND_PROVIDER_MAP } from './config.js';
 import {
-  escapeHtml as h, isOpenAt, jstNow, googleMapsUrl, googleMapsDirectionsUrl, formatOpeningHours, copyText, toast,
+  escapeHtml as h, isOpenAt, jstNow, googleMapsUrl, formatOpeningHours, copyText, toast,
 } from './utils.js';
 import { t, getLang, brandDisplayName, storeDisplayName, placeDisplayName } from './i18n.js';
 import { renderAd } from './ads.js';
@@ -104,14 +104,6 @@ export function closeDrawer() {
 }
 document.getElementById('closeDrawer').addEventListener('click', closeDrawer);
 
-export function shareUrl(store) {
-  const u = new URL(window.location.href);
-  u.search = '';
-  u.searchParams.set('store', store.id);
-  u.hash = `map=17/${store.lat.toFixed(5)}/${store.lng.toFixed(5)}`;
-  return u.toString();
-}
-
 function hoursBadge(store) {
   const open = isOpenAt(store, jstNow().time);
   if (open === null) return `<span class="pill muted">${h(t('hoursUnknown'))}</span>`;
@@ -159,9 +151,7 @@ export function openDrawer(store) {
     </div>
 
     <div class="d-actions">
-      <a class="btn primary" href="${googleMapsDirectionsUrl(store)}" target="_blank" rel="noopener">${h(t('directions'))}</a>
-      <a class="btn" href="${googleMapsUrl(store)}" target="_blank" rel="noopener">Google Maps</a>
-      <button class="btn ghost" data-act="share">${h(t('share'))}</button>
+      <a class="btn primary" href="${googleMapsUrl(store)}" target="_blank" rel="noopener">Google Maps</a>
     </div>
 
     <h3 class="d-sec">${h(t('couponSec'))}</h3>
@@ -216,13 +206,6 @@ drawerBody.addEventListener('click', async (e) => {
         payload: s.coupon.url || s.coupon.code,
       });
       break;
-    case 'share': {
-      const url = shareUrl(s);
-      if (navigator.share) {
-        try { await navigator.share({ title: s.name, text: `${s.name}｜${t('title')}`, url }); } catch { /* cancelled */ }
-      } else toast((await copyText(url)) ? t('copied') : t('copyFail'));
-      break;
-    }
     case 'report': openReport(s, '資訊錯誤'); break;
     case 'report-coupon': openReport(s, '提供優惠券'); break;
   }
