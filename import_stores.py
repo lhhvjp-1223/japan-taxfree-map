@@ -146,18 +146,30 @@ def read_csv(path):
             yield i, {k.strip(): (v if v is None else v.strip()) for k, v in row.items() if k}
 
 
+DEFAULT_BRAND = "其他品牌"
+
+
 def parse(path):
     brands = {}   # type: Dict[str, dict]
     stores = {}   # type: Dict[str, dict]
     errors = []   # type: List[str]
+    skipped_closed = 0
+    defaulted_brand = 0
 
     for line, row in read_csv(path):
+        status = (clean(row.get("store_status")) or "").upper()
+        if status == "CLOSED":
+            skipped_closed += 1
+            continue
         ext = clean(row.get("external_id"))
         brand = clean(row.get("brand_name"))
+        if not brand:
+            brand = DEFAULT_BRAND
+            defaulted_brand += 1
         name = clean(row.get("name"))
         city = clean(row.get("city"))
         if not (ext and brand and name and city):
-            errors.append("第 %d 列：external_id / brand_name / name / city 不可空白" % line)
+            errors.append("第 %d 列：external_id / name / city 不可空白" % line)
             continue
         try:
             lat, lng = float(row.get("lat")), float(row.get("lng"))
@@ -195,11 +207,19 @@ def parse(path):
                 ot, ct = norm_time(m.group(1)), norm_time(m.group(2))
         if ext in stores:
             errors.append("第 %d 列：external_id %s 重複，以後者為準" % (line, ext))
+        raw_tax_free = clean(row.get("is_tax_free"))
+        is_tax_free = bool(raw_tax_free and raw_tax_free.lower() in TRUE_SET)
+        raw_provider = clean(row.get("refund_provider"))
+        store_provider = raw_provider if raw_provider in REFUND_PROVIDERS else None
         stores[ext] = {
             "external_id": ext, "_brand": brand, "name": name, "city": city,
             "area": clean(row.get("area")), "address": clean(row.get("address")),
             "opening_hours": hours, "open_time": None if is24 else ot, "close_time": None if is24 else ct,
-            "is_24h": is24, "phone": clean(row.get("phone")),
+            "is_24h": is24, "is_tax_free": is_tax_free,
+            "refund_provider": store_provider,
+            "google_maps_url": clean(row.get("google_maps_url")),
+            "google_place_id": clean(row.get("google_place_id")),
+            "phone": clean(row.get("phone")),
             "lat": round(lat, 7), "lng": round(lng, 7),
         }
 
@@ -216,7 +236,7 @@ def parse(path):
             b["refund_method"] = "counter"
         if b.get("refund_provider") not in REFUND_PROVIDERS:
             b["refund_provider"] = "other"
-    return brands, list(stores.values()), errors
+    return brands, list(stores.values()), errors, skipped_closed, defaulted_brand
 
 
 def main():
@@ -228,8 +248,9 @@ def main():
     args = ap.parse_args()
 
     t0 = time.time()
-    brands, stores, errors = parse(args.csv)
-    print("📄 解析完成：品牌 %d 個、分店 %d 筆、警告 %d 則" % (len(brands), len(stores), len(errors)))
+    brands, stores, errors, skipped_closed, defaulted_brand = parse(args.csv)
+    print("📄 解析完成：品牌 %d 個、分店 %d 筆（略過已結業 %d 筆、空白品牌歸入「%s」%d 筆）、警告 %d 則" % (
+        len(brands), len(stores), skipped_closed, DEFAULT_BRAND, defaulted_brand, len(errors)))
     for e in errors[:30]:
         print("  · " + e)
     if len(errors) > 30:
