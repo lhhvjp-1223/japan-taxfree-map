@@ -64,30 +64,42 @@ function syncUrl() {
 // ---------------------------------------------------------------------------
 //  地圖
 // ---------------------------------------------------------------------------
-const map = createMap('map');
-
-map.on('style.load', () => {
-  addStoreLayers(map, state.geo);
-  setSelected(map, state.selectedId);
-});
-
-map.on('load', async () => {
-  bindMapEvents();
-  const storeId = params.get('store');
-  if (storeId) {
-    const s = await getStore(storeId);
-    if (s) {
-      map.jumpTo({ center: [s.lng, s.lat], zoom: Math.max(map.getZoom(), 16) });
-      selectStore(s, { fly: false, fromLink: true });
-    }
-  }
-  refresh(true);
-});
+let map = null;
 
 const debouncedRefresh = debounce(() => refresh(false), CONFIG.moveDebounceMs);
-map.on('moveend', debouncedRefresh);
+
+function initMap() {
+  try {
+    map = createMap('map');
+  } catch (err) {
+    console.error('[map] init failed:', err);
+    setStatus('loadError');
+    return;
+  }
+
+  map.on('style.load', () => {
+    addStoreLayers(map, state.geo);
+    setSelected(map, state.selectedId);
+  });
+
+  map.on('load', async () => {
+    bindMapEvents();
+    const storeId = params.get('store');
+    if (storeId) {
+      const s = await getStore(storeId);
+      if (s) {
+        map.jumpTo({ center: [s.lng, s.lat], zoom: Math.max(map.getZoom(), 16) });
+        selectStore(s, { fly: false, fromLink: true });
+      }
+    }
+    refresh(true);
+  });
+
+  map.on('moveend', debouncedRefresh);
+}
 
 function currentBbox() {
+  if (!map) return null;
   const b = map.getBounds();
   return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map((v) => +v.toFixed(5));
 }
@@ -100,6 +112,7 @@ function setStatus(key, vars = null, loading = false) {
 
 /** 依視野＋篩選條件向 Supabase（或示範資料）撈取資料 */
 async function refresh(force) {
+  if (!map) return;
   const zoom = map.getZoom();
   const mode = zoom < CONFIG.aggregateBelowZoom ? 'agg' : 'stores';
   const view = currentBbox();
@@ -156,6 +169,7 @@ async function refresh(force) {
 }
 
 function applyGeo() {
+  if (!map) return;
   map.getSource('stores')?.setData(state.geo.stores);
   map.getSource('agg')?.setData(state.geo.agg);
 }
@@ -189,11 +203,11 @@ function bindMapEvents() {
 function selectStore(store, { fly = true, fromLink = false } = {}) {
   state.selectedId = store.id;
   state.selectedStore = store;
-  setSelected(map, store.id);
+  if (map) setSelected(map, store.id);
   openDrawer(store);
   notifyAdMobStoreView();
   syncUrl();
-  if (fly) map.easeTo({ center: [store.lng, store.lat], zoom: Math.max(map.getZoom(), 15.5), duration: 600 });
+  if (fly && map) map.easeTo({ center: [store.lng, store.lat], zoom: Math.max(map.getZoom(), 15.5), duration: 600 });
   if (state.autoGmaps && !fromLink) window.open(googleMapsUrl(store), '_blank', 'noopener');
   if (window.matchMedia('(max-width: 820px)').matches) document.body.classList.remove('sidebar-open');
 }
@@ -201,7 +215,7 @@ function selectStore(store, { fly = true, fromLink = false } = {}) {
 onDrawerClose(() => {
   state.selectedId = null;
   state.selectedStore = null;
-  setSelected(map, null);
+  if (map) setSelected(map, null);
   syncUrl();
 });
 
@@ -221,7 +235,9 @@ function renderList() {
     return;
   }
 
-  const [w, s, e, n] = currentBbox();
+  const bbox = currentBbox();
+  if (!bbox) return;
+  const [w, s, e, n] = bbox;
   const c = map.getCenter();
   const visible = [];
   for (const st of state.storesById.values()) {
@@ -259,7 +275,7 @@ $('storeList').addEventListener('click', (e) => {
   const cityRow = e.target.closest('.city-row');
   if (cityRow) {
     const city = state.cities.find((c) => c.name === cityRow.dataset.city);
-    if (city) map.flyTo({ center: city.center, zoom: city.zoom || 12, speed: 1.6 });
+    if (city && map) map.flyTo({ center: city.center, zoom: city.zoom || 12, speed: 1.6 });
   }
 });
 
@@ -455,6 +471,7 @@ $('closeSidebar').addEventListener('click', () => document.body.classList.remove
   applyI18n();
   renderAllAds();
   setInterval(tickClock, 30_000);
+  initMap();
   const [cities, brands] = await Promise.all([getFilterOptions(), getBrandOptions()]);
   state.cities = cities;
   state.brands = brands;
