@@ -9,7 +9,7 @@ import { openDrawer, onDrawerClose, refreshDrawerIfOpen, openTemplate, openRepor
 import { renderAllAds, notifyAdMobStoreView } from './ads.js';
 import { LANGS, getLang, setLang, t, brandDisplayName, storeDisplayName, placeDisplayName } from './i18n.js';
 import {
-  debounce, parseKeywords, escapeHtml as h, bboxContains, padBbox, jstNow, googleMapsUrl, toast,
+  debounce, parseKeywords, escapeHtml as h, bboxContains, padBbox, jstNow,
 } from './utils.js';
 
 const $ = (id) => document.getElementById(id);
@@ -27,10 +27,8 @@ const state = {
     categories: (params.get('cat') || '').split(',').filter((c) => CATEGORY_MAP[c]),
     refundProviders: (params.get('provider') || '').split(',').filter((p) => REFUND_PROVIDER_MAP[p]),
     hours: /^(all|24h|\d{2}:\d{2})$/.test(params.get('hours') || '') ? params.get('hours') : 'all',
-    couponOnly: params.get('coupon') === '1',
     keywords: parseKeywords(params.get('q') || ''),
   },
-  autoGmaps: localStorage.getItem('autoGmaps') === '1',
   cities: [],
   brands: [],
   storesById: new Map(),
@@ -53,7 +51,6 @@ function syncUrl() {
   if (f.categories.length) p.set('cat', f.categories.join(','));
   if (f.refundProviders.length) p.set('provider', f.refundProviders.join(','));
   if (f.hours !== 'all') p.set('hours', f.hours);
-  if (f.couponOnly) p.set('coupon', '1');
   if (f.keywords.length) p.set('q', f.keywords.join(' '));
   if (state.selectedId != null) p.set('store', state.selectedId);
   if (getLang() !== 'zh-Hant') p.set('lang', getLang());
@@ -208,7 +205,6 @@ function selectStore(store, { fly = true, fromLink = false } = {}) {
   notifyAdMobStoreView();
   syncUrl();
   if (fly && map) map.easeTo({ center: [store.lng, store.lat], zoom: Math.max(map.getZoom(), 15.5), duration: 600 });
-  if (state.autoGmaps && !fromLink) window.open(googleMapsUrl(store), '_blank', 'noopener');
   if (window.matchMedia('(max-width: 820px)').matches) document.body.classList.remove('sidebar-open');
 }
 
@@ -289,7 +285,7 @@ function onFiltersChanged() {
 
 function updateResetVisibility() {
   const f = state.filters;
-  const active = f.brand || f.taxFree !== 'all' || f.categories.length || f.refundProviders.length || f.hours !== 'all' || f.couponOnly || f.keywords.length;
+  const active = f.brand || f.taxFree !== 'all' || f.categories.length || f.refundProviders.length || f.hours !== 'all' || f.keywords.length;
   $('resetFilters').classList.toggle('attn', Boolean(active));
 }
 
@@ -366,13 +362,6 @@ $('categoryChips').addEventListener('click', (e) => {
   onFiltersChanged();
 });
 
-$('couponOnly').addEventListener('change', (e) => { state.filters.couponOnly = e.target.checked; onFiltersChanged(); });
-$('autoGmaps').addEventListener('change', (e) => {
-  state.autoGmaps = e.target.checked;
-  localStorage.setItem('autoGmaps', state.autoGmaps ? '1' : '0');
-  toast(t(state.autoGmaps ? 'autoGmapsOn' : 'autoGmapsOff'));
-});
-
 const onKeyword = debounce(() => {
   const kws = parseKeywords($('keyword').value);
   if (JSON.stringify(kws) === JSON.stringify(state.filters.keywords)) return;
@@ -384,7 +373,7 @@ $('keyword').addEventListener('keydown', (e) => { if (e.key === 'Enter') { onKey
 $('clearKeyword').addEventListener('click', () => { $('keyword').value = ''; onKeyword(); $('keyword').focus(); });
 
 $('resetFilters').addEventListener('click', () => {
-  Object.assign(state.filters, { brand: '', taxFree: 'all', categories: [], refundProviders: [], hours: 'all', couponOnly: false, keywords: [] });
+  Object.assign(state.filters, { brand: '', taxFree: 'all', categories: [], refundProviders: [], hours: 'all', keywords: [] });
   syncControls();
   onFiltersChanged();
 });
@@ -394,8 +383,6 @@ function syncControls() {
   $('keyword').value = f.keywords.join(' ');
   $('taxFreeSelect').value = f.taxFree;
   $('hoursSelect').value = f.hours;
-  $('couponOnly').checked = f.couponOnly;
-  $('autoGmaps').checked = state.autoGmaps;
   renderChips();
   fillBrands();
   updateResetVisibility();
