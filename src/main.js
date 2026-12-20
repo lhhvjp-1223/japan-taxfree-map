@@ -9,7 +9,7 @@ import { openDrawer, onDrawerClose, refreshDrawerIfOpen, openTemplate, openRepor
 import { renderAllAds, notifyAdMobStoreView } from './ads.js';
 import { LANGS, getLang, setLang, t, brandDisplayName, storeDisplayName, placeDisplayName } from './i18n.js';
 import {
-  debounce, parseKeywords, escapeHtml as h, bboxContains, padBbox, jstNow, isOpenAt, googleMapsUrl, toast,
+  debounce, parseKeywords, escapeHtml as h, bboxContains, padBbox, jstNow, googleMapsUrl, toast,
 } from './utils.js';
 
 const $ = (id) => document.getElementById(id);
@@ -250,15 +250,13 @@ function renderList() {
     ul.innerHTML = `<li class="hint">${h(t('emptyList'))}</li>`;
     return;
   }
-  const now = jstNow().time;
   ul.innerHTML = visible.slice(0, 80).map((st) => {
     const cat = CATEGORY_MAP[st.category] || CATEGORY_MAP.other;
-    const open = isOpenAt(st, now);
     return `<li class="store-row${st.id === state.selectedId ? ' active' : ''}" data-id="${st.id}">
       <i class="dot" style="background:${st.is_tax_free ? cat.color : '#111827'}"></i>
       <div class="sr-main">
         <div class="sr-name">${h(storeDisplayName(st))}</div>
-        <div class="sr-meta">${h(t(`cat_${cat.id}`))} · ${h(placeDisplayName(st.area || st.city || ''))}${open === true ? ` · <span class="ok-t">${h(t('openNow'))}</span>` : open === false ? ` · <span class="bad-t">${h(t('closedNow'))}</span>` : ''}</div>
+        <div class="sr-meta">${h(t(`cat_${cat.id}`))} · ${h(placeDisplayName(st.area || st.city || ''))}</div>
       </div>
       ${st.has_coupon ? `<span class="pill gold sm">${h(st.coupon?.discount || 'Coupon')}</span>` : ''}
     </li>`;

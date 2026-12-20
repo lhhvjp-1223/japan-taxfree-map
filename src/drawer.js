@@ -4,7 +4,7 @@
 import QRCode from 'qrcode';
 import { CONFIG, CATEGORY_MAP, REFUND_PROVIDER_MAP } from './config.js';
 import {
-  escapeHtml as h, isOpenAt, jstNow, googleMapsUrl, formatOpeningHours, copyText, toast,
+  escapeHtml as h, googleMapsUrl, formatOpeningHours, copyText, toast,
 } from './utils.js';
 import { t, getLang, brandDisplayName, storeDisplayName, placeDisplayName } from './i18n.js';
 import { renderAd } from './ads.js';
@@ -104,12 +104,6 @@ export function closeDrawer() {
 }
 document.getElementById('closeDrawer').addEventListener('click', closeDrawer);
 
-function hoursBadge(store) {
-  const open = isOpenAt(store, jstNow().time);
-  if (open === null) return `<span class="pill muted">${h(t('hoursUnknown'))}</span>`;
-  return open ? `<span class="pill ok">● ${h(t('openNow'))}</span>` : `<span class="pill bad">● ${h(t('closedNow'))}</span>`;
-}
-
 function couponBlock(store) {
   const c = store.coupon;
   if (!c || !Object.keys(c).length) {
@@ -166,7 +160,7 @@ export function openDrawer(store) {
 
     <h3 class="d-sec">${h(t('storeInfoSec'))}</h3>
     <dl class="d-grid">
-      <dt>${h(t('openingHours'))}</dt><dd class="d-hours"><div class="hours-badge-row">${hoursBadge(store)}</div><div class="hours-lines">${h(formatOpeningHours(store, getLang()))}</div></dd>
+      <dt>${h(t('openingHours'))}</dt><dd class="d-hours"><div class="hours-lines">${h(formatOpeningHours(store, getLang()))}</div></dd>
       <dt>${h(t('address'))}</dt><dd>${h(store.address || '—')} <button class="mini" data-act="copy-addr">${h(t('copy'))}</button></dd>
       <dt>${h(t('region'))}</dt><dd>${h(placeDisplayName(store.city || ''))}${store.area ? ` · ${h(placeDisplayName(store.area))}` : ''}</dd>
       ${store.phone ? `<dt>${h(t('phone'))}</dt><dd><a href="tel:${h(store.phone)}">${h(store.phone)}</a></dd>` : ''}
