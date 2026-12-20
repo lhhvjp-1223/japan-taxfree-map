@@ -9,9 +9,29 @@ import { CONFIG } from './config.js';
 import { escapeHtml } from './utils.js';
 
 let adsenseLoaded = false;
+let adsenseLayoutGuarded = false;
 let admobInitialized = false;
 let admobBannerShown = false;
 let storeViewCount = 0;
+
+function guardAdsenseLayout() {
+  if (adsenseLayoutGuarded) return;
+  adsenseLayoutGuarded = true;
+  const targets = ['#app', '#sidebar', '.panel-scroll']
+    .map((sel) => document.querySelector(sel))
+    .filter(Boolean);
+  const strip = (node) => {
+    if (node.style.height) node.style.removeProperty('height');
+    if (node.style.minHeight) node.style.removeProperty('min-height');
+  };
+  targets.forEach((node) => {
+    strip(node);
+    new MutationObserver(() => strip(node)).observe(node, {
+      attributes: true,
+      attributeFilter: ['style'],
+    });
+  });
+}
 
 function getAdMobBridge() {
   return window.AdMobBridge || window.Capacitor?.Plugins?.AdMob || null;
@@ -70,6 +90,13 @@ export function renderAd(el) {
 
   if (CONFIG.adsenseClient && adSlotId) {
     el.hidden = false;
+    // 隱藏中的版位（例如桌面版下的 .only-mobile banner）不呼叫 push，避免 availableWidth=0 錯誤
+    if (getComputedStyle(el).display === 'none' || el.getBoundingClientRect().width === 0) {
+      el.innerHTML = '';
+      el.hidden = true;
+      return;
+    }
+    guardAdsenseLayout();
     const isBanner = slot === 'banner';
     const insStyle = isBanner
       ? 'display:inline-block;width:320px;max-width:100%;height:50px'
